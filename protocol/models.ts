@@ -637,6 +637,20 @@ export const includedSpend = (
   );
 };
 
+/**
+ * Below this much left (in allowance units) an included model counts as used
+ * up: a coding agent's turn runs to 100k+ input tokens and a request is only
+ * sent when its whole input fits, so a sliver of allowance can't really be
+ * used. Capped at a tenth of the allowance so a small one isn't hidden
+ * whole. The usage meter shows it spent, and a refusal then says "used up"
+ * rather than "too large".
+ */
+export const INCLUDED_USABLE_FLOOR = 200_000;
+
+/** {@link INCLUDED_USABLE_FLOOR} for one allowance. */
+export const includedUsableFloor = (allowance: number): number =>
+  Math.min(INCLUDED_USABLE_FLOOR, allowance * 0.1);
+
 export const ExtendedModel = S.Struct({
   settings: S.optional(ModelSettingDefinitions),
   id: S.String,
