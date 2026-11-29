@@ -8,7 +8,7 @@ import type {
 import { fromAnthropicMessagesRequest } from "../adapters/messages/request";
 import { fromResponsesRequest } from "../adapters/responses";
 import { applyModelSettings } from "../features/model-settings";
-import { requestHasImageContent } from "../lib/canonical/content-part";
+import { stripImagesFromInbound } from "../features/strip-images";
 import { normaliseAdaptiveThinking } from "./anthropic/adaptive-thinking";
 import {
   ANTHROPIC_FILES_API_BETA,
@@ -543,7 +543,7 @@ const ensureChatGptSessionAffinity = (
 /**
  * Known-non-vision: catalog hit with a NON-empty capability set that
  * does not include `"vision"`. Empty / missing capabilities are UNKNOWN
- * (custom / passthrough) and must never be blocked.
+ * (custom / passthrough) and are never stripped.
  */
 const isKnownNonVision = (
   capabilities: ReadonlyArray<string> | undefined,
@@ -552,43 +552,6 @@ const isKnownNonVision = (
   capabilities.length > 0 &&
   !capabilities.includes("vision");
 
-const inboundHasImageContent = (
-  surface: TClientSurface,
-  rawBody: unknown,
-): boolean => {
-  if (surface === "chat_completions") {
-    if (
-      typeof rawBody !== "object" ||
-      rawBody === null ||
-      !("messages" in rawBody) ||
-      !Array.isArray((rawBody as { messages: unknown }).messages)
-    ) {
-      return false;
-    }
-    return requestHasImageContent(rawBody as TChatCompletionRequest);
-  }
-  try {
-    return requestHasImageContent(canonicalFromInbound(surface, rawBody));
-  } catch {
-    return false;
-  }
-};
-
-/**
- * Thrown when a known-non-vision hop would otherwise leak `image_url`
- * to a text-only OpenAI-compat backend. `type` + `name` are both the
- * `unsupported_content` tag the tests (and callers) match.
- */
-export class UnsupportedContentError extends Error {
-  readonly type = "unsupported_content";
-  constructor(providerModelId: string) {
-    super(
-      `unsupported_content: model "${providerModelId}" does not support image content`,
-    );
-    this.name = "unsupported_content";
-  }
-}
-
 /**
  * Prepare the `{ body, headers }` for ONE upstream call. The only place the
  * `(clientWire × upstreamWire)` request recipe lives.
@@ -596,17 +559,17 @@ export class UnsupportedContentError extends Error {
 export const buildUpstreamRequest = (
   i: TBuildUpstreamRequestInput,
 ): { readonly body: unknown; readonly headers: Record<string, string> } => {
-  if (
-    isKnownNonVision(i.capabilities) &&
-    inboundHasImageContent(i.surface, i.rawBody)
-  ) {
-    throw new UnsupportedContentError(i.providerModelId);
-  }
+  // A known text-only model gets its images replaced by a fixed text part
+  // (`strip-images.ts`) rather than being skipped or refused.
+  // The strip returns the same body when there is no image.
+  const rawBody = isKnownNonVision(i.capabilities)
+    ? stripImagesFromInbound(i.surface, i.rawBody)
+    : i.rawBody;
   return {
     body: buildUpstreamBody(
       i.surface,
       i.upstreamWire,
-      i.rawBody,
+      rawBody,
       i.provider,
       i.providerModelId,
       i.stream,
