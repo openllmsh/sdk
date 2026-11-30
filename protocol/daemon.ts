@@ -133,6 +133,15 @@ export const DaemonBootstrap = S.Struct({
    */
   team_grant_key: S.optional(S.NullOr(S.String)),
   /**
+   * HMAC key for permission claims addressed to THIS device only (derived from
+   * the authenticating device key id). Null/absent when the cloud has no
+   * signing secret or the caller is a session: every claim is then public only.
+   */
+  permission_claim_key: S.optional(S.NullOr(S.String)),
+  /** The authenticating device key's id: the audience (`aud`) every claim
+   *  this daemon accepts must carry. Null for a session caller. */
+  device_key_id: S.optional(S.NullOr(S.String)),
+  /**
    * The daemon binary version the cloud currently publishes (bare semver, no
    * leading `v` — matches the daemon's compiled `DAEMON_VERSION`). The daemon
    * compares it against its own and SELF-UPDATES when they differ (converge to
@@ -1391,6 +1400,8 @@ export type TDaemonStatus = S.Schema.Type<typeof DaemonStatus>;
  * records back to it). Signing the lot makes the upstream ids and the
  * forward/record target tamper-evident.
  */
+const POLICY_REV_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
 export const daemonPlanSigningPayload = (
   plan: string,
   providerModelIds: string,
@@ -1399,6 +1410,7 @@ export const daemonPlanSigningPayload = (
   holdNonce?: string | null,
   maxOutputTokens?: number | null,
   hopOutputLimits?: ReadonlyArray<number | null> | null,
+  policyRev?: string | null,
 ): string => {
   if (holdNonce != null && !HOLD_NONCE_PATTERN.test(holdNonce)) {
     throw new Error("Invalid hold nonce");
@@ -1432,11 +1444,20 @@ export const daemonPlanSigningPayload = (
       ? held
       : `${held}\nout:${maxOutputTokens}`;
   // A Fusion plan's per-hop hand-off ceilings, aligned with `plan`.
-  return hopOutputLimits === undefined ||
+  const limited =
+    hopOutputLimits === undefined ||
     hopOutputLimits === null ||
     hopOutputLimits.length === 0
-    ? budgeted
-    : `${budgeted}\nhop_out:${hopOutputLimits.map((limit) => limit ?? "").join(",")}`;
+      ? budgeted
+      : `${budgeted}\nhop_out:${hopOutputLimits.map((limit) => limit ?? "").join(",")}`;
+  if (policyRev === undefined || policyRev === null) return limited;
+  if (!POLICY_REV_PATTERN.test(policyRev)) {
+    throw new Error("Invalid policy revision");
+  }
+  // The key policy's revision, signed so the permission claim that rides with
+  // the plan can be bound to it (`policy_rev` was unsigned before). Last, so
+  // it can't collide with an earlier line.
+  return `${limited}\nrev:${policyRev}`;
 };
 
 // ─── GET /api/daemon/plan (daemon → cloud) ───────────────────────────
@@ -1477,6 +1498,10 @@ export const DaemonPlanResponse = S.Struct({
    *  Optional so a plan from a cloud that predates it still decodes; absent
    *  keeps the revision the daemon already knows. */
   policy_rev: S.optional(S.String),
+  /** Permission claim for the caller on THIS device (loopback consumer),
+   *  verified with the bootstrap `permission_claim_key`. Absent for keys that
+   *  never get one (connector apps, hop grants); absent means public only. */
+  permission_claim: S.optional(S.String),
   /** HMAC over the canonical payload; null when the cloud has no signing
    *  secret configured (dev) — the daemon then treats it as unsigned. */
   sig: S.NullOr(S.String),
