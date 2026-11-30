@@ -126,6 +126,31 @@ export const PROVIDER_TOOL_DENY: ReadonlyArray<TProviderToolDenyEntry> = [
   },
 ];
 
+/** A whole connector group never offered remotely: every tool whose bare
+ *  name starts with `<group>.`. Account-control surfaces are denied as a
+ *  family so a tool the vendor adds later is refused too. */
+export type TProviderToolDenyGroupEntry = TProviderToolEvidence & {
+  readonly provider: TProviderToolProvider;
+  readonly group: string;
+};
+
+export const PROVIDER_TOOL_DENY_GROUPS: ReadonlyArray<TProviderToolDenyGroupEntry> =
+  [
+    {
+      provider: "codex",
+      group: "safety_settings",
+      why: "Parental controls and other account safety settings (read, prepare and update): an account-control surface, never offered remotely.",
+      evidence:
+        "live 2026-12-01: real codex_apps listing (169 tools) incl. safety_settings.prepare_parental_control_update, safety_settings.get_parental_controls",
+    },
+    {
+      provider: "codex",
+      group: "plugin_management",
+      why: "Controls which apps and plugins may act on the account: an account-control surface, never offered remotely.",
+      evidence: "live 2026-12-01: real codex_apps listing (169 tools)",
+    },
+  ];
+
 /** The connector tool name without the `codex_apps` server prefix. */
 export const bareProviderToolName = (tool: string): string =>
   tool.replace(/^(?:mcp__)?codex_apps(?:__|\.)/, "");
@@ -135,7 +160,13 @@ export const isProviderToolDenied = (
   tool: string,
 ): boolean => {
   const bare = bareProviderToolName(tool);
-  return PROVIDER_TOOL_DENY.some(
-    (entry) => entry.provider === provider && entry.tool === bare,
+  return (
+    PROVIDER_TOOL_DENY.some(
+      (entry) => entry.provider === provider && entry.tool === bare,
+    ) ||
+    PROVIDER_TOOL_DENY_GROUPS.some(
+      (entry) =>
+        entry.provider === provider && bare.startsWith(`${entry.group}.`),
+    )
   );
 };
