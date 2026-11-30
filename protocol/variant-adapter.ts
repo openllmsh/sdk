@@ -275,3 +275,14 @@ export const suppressAlwaysServedClientTools = <
   tools: ReadonlyArray<T>,
 ): ReadonlyArray<T> =>
   suppressServedKindClientTools(tools, ALWAYS_SERVED_KINDS);
+
+/**
+ * `served` plus every kind each one brings (a bundle, D8), in order, without
+ * repeats. The adapter's `kinds` map is the only place a bundle is declared.
+ */
+export const kindsWithBrings = (
+  kinds: TVariantToolKinds,
+  served: ReadonlyArray<TToolKind>,
+): ReadonlyArray<TToolKind> => [
+  ...new Set(served.flatMap((kind) => [kind, ...(kinds[kind]?.brings ?? [])])),
+];
