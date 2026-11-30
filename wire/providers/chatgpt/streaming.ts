@@ -7,12 +7,7 @@ import type { TReasoningItem } from "../../adapters/messages/reasoning-signature
 import { buildReasoningItem } from "../../adapters/messages/reasoning-signature";
 import { canonicalToolNameOf } from "../../lib/responses-namespace";
 import { UpstreamStreamError } from "../../lib/streaming/upstream-error";
-import {
-  arrayField,
-  objectField,
-  stringArrayField,
-  stringField,
-} from "./item-fields";
+import { objectField, stringField } from "./item-fields";
 import { isServerSearchItem, serverSearchOfItem } from "./search-item";
 
 // runtime-only: Responses API events arrive as freeform JSON dicts. We
