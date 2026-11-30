@@ -159,6 +159,12 @@ export type TProviderToolHost = {
   readonly provider: TProviderToolProvider;
   /** The vendor CLI's version, part of the daemon's listing cache key. */
   cliVersion?(account: TProviderToolAccount): Promise<string | null>;
+  /** A caller mistake the host can see before anything runs (a path from the
+   *  caller): answered as an HTTP error, no capacity taken, no host started. */
+  preflight?(
+    tool: string,
+    args: Record<string, unknown>,
+  ): { readonly status: 400; readonly message: string } | null;
   list(
     account: TProviderToolAccount,
     opts: TProviderToolCallOptions,
