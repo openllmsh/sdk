@@ -14,6 +14,11 @@
 
 import type { TServerSearchCall } from "./chat";
 import type { TBridgeVariant } from "./execution-selection";
+import type {
+  TProviderToolCallResult,
+  TProviderToolDescriptor,
+  TProviderToolProvider,
+} from "./provider-tools";
 import type { TSubscriptionProviderSlug } from "./subscription-provider";
 import type { TToolKind, TToolScope } from "./tool-kinds";
 
@@ -130,15 +135,46 @@ export type TVariantAdapter = {
   readonly maxRounds?: number;
 };
 
-/** CLI-only layer-3 tools, per provider (§4). Types only until step 6. */
+/** The device-local account a provider-tool call runs as. `index` is local to
+ *  one device (`cliEnv(provider, index)`); `hash` is the cross-device id. */
+export type TProviderToolAccount = {
+  readonly index: number;
+  readonly hash: string | null;
+};
+
+/** What a host call is bounded by: the caller's abort and a ceiling. */
+export type TProviderToolCallOptions = {
+  readonly signal: AbortSignal;
+  readonly timeoutMs: number;
+};
+
+/**
+ * CLI-only layer-3 tools, per provider (§4): a host that drives the vendor's
+ * own logged-in CLI. `list` returns only tools the catalog classifies (the
+ * deny list is applied by the daemon handler as well, so a host never has to
+ * be the last line). The registration data lives in
+ * `provider-tool-catalog.ts`.
+ */
 export type TProviderToolHost = {
-  list(account: unknown): Promise<ReadonlyArray<unknown>>;
-  call(
-    account: unknown,
+  readonly provider: TProviderToolProvider;
+  /** The vendor CLI's version, part of the daemon's listing cache key. */
+  cliVersion?(account: TProviderToolAccount): Promise<string | null>;
+  /** A caller mistake the host can see before anything runs (a path from the
+   *  caller): answered as an HTTP error, no capacity taken, no host started. */
+  preflight?(
     tool: string,
-    args: unknown,
-    opts?: unknown,
-  ): Promise<unknown>;
+    args: Record<string, unknown>,
+  ): { readonly status: 400; readonly message: string } | null;
+  list(
+    account: TProviderToolAccount,
+    opts: TProviderToolCallOptions,
+  ): Promise<ReadonlyArray<TProviderToolDescriptor>>;
+  call(
+    account: TProviderToolAccount,
+    tool: string,
+    args: Record<string, unknown>,
+    opts: TProviderToolCallOptions,
+  ): Promise<TProviderToolCallResult>;
 };
 
 /** The off-switch fragment `isolate` returns for a form. */

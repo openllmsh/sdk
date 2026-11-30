@@ -16,6 +16,7 @@ import {
   OPENLLM_RESOLVED_MODEL_HEADER,
 } from "./inference-headers";
 import { PERMISSION_CLAIM_B64_MAX } from "./permission-claim";
+import { PROVIDER_TOOLS_CAP } from "./provider-tools";
 import { RealtimeStreamOpenPayload } from "./realtime";
 import { TEAM_GRANT_B64_MAX } from "./team-grant";
 
@@ -164,6 +165,8 @@ export const TunnelSurface = S.Literals([
   "video_create",
   "video_retrieve",
   "video_content",
+  "provider_tools_list",
+  "provider_tool_call",
 ]);
 export type TTunnelSurface = S.Schema.Type<typeof TunnelSurface>;
 
@@ -178,9 +181,24 @@ export const MEDIA_HTTP_TUNNEL_SURFACES = [
 export const isMediaHttpTunnelSurface = (surface: TTunnelSurface): boolean =>
   (MEDIA_HTTP_TUNNEL_SURFACES as readonly string[]).includes(surface);
 
-export const requiredMediaHttpCap = (
+export const PROVIDER_TOOL_TUNNEL_SURFACES = [
+  "provider_tools_list",
+  "provider_tool_call",
+] as const satisfies readonly TTunnelSurface[];
+
+export const isProviderToolTunnelSurface = (surface: TTunnelSurface): boolean =>
+  (PROVIDER_TOOL_TUNNEL_SURFACES as readonly string[]).includes(surface);
+
+/** The capability a peer must advertise before this surface is OPENed, or
+ * null when the surface has always existed. */
+export const requiredTunnelSurfaceCap = (
   surface: TTunnelSurface,
-): typeof MEDIA_HTTP_CAP | typeof MEDIA_HTTP_VIDEO_CAP | null => {
+):
+  | typeof MEDIA_HTTP_CAP
+  | typeof MEDIA_HTTP_VIDEO_CAP
+  | typeof PROVIDER_TOOLS_CAP
+  | null => {
+  if (isProviderToolTunnelSurface(surface)) return PROVIDER_TOOLS_CAP;
   if (
     surface === "video_create" ||
     surface === "video_retrieve" ||
@@ -197,7 +215,7 @@ export const peerSupportsTunnelSurface = (
   caps: readonly string[] | undefined,
   surface: TTunnelSurface,
 ): boolean => {
-  const required = requiredMediaHttpCap(surface);
+  const required = requiredTunnelSurfaceCap(surface);
   if (required === null) return true;
   return caps?.includes(required) ?? false;
 };
@@ -428,6 +446,13 @@ export const TunnelForwardHeaders = S.Struct({
    * that can't serve it answers with {@link FLEET_DECLINE_HEADER} instead of
    * walking on to a later hop.
    */
+  /**
+   * The `account_hash` a provider-tool call targets (the account index is local
+   * to one device). Only meaningful on the provider-tool surfaces, where the
+   * serving daemon resolves it to its own account; absent means the current
+   * one.
+   */
+  provider_account: S.optional(S.String.check(S.isMaxLength(128))),
   fleet_provider: S.optional(S.String.check(S.isMaxLength(64))),
   fleet_model: S.optional(S.String.check(S.isMaxLength(256))),
 });

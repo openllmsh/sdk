@@ -37,6 +37,7 @@ export {
   OPENLLM_MEMORY_BUILTIN_ID,
   OPENLLM_MEMORY_ENTRY_ID,
   parseKeyPermissions,
+  syncUpstreams,
 } from "./server";
 export type {
   TConnectUpstreamOptions,
@@ -74,5 +75,15 @@ export type {
 export { MemoryClient } from "./tools/memory-client";
 export type { MemoryConfig, TProjectRef } from "./tools/memory-config";
 export { COLLECTION_NAME } from "./tools/memory-config";
+export type {
+  TProviderToolsRefreshHandle,
+  TProviderToolsUpstreamOptions,
+} from "./tools/provider-tools";
+export {
+  createProviderToolsUpstreams,
+  PROVIDER_TOOLS_REFRESH_MS,
+  readProviderToolSse,
+  startProviderToolsRefresh,
+} from "./tools/provider-tools";
 export type { TToolResult, TToolResultContent } from "./types";
 export { toolResultText } from "./types";

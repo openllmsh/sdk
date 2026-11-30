@@ -1875,6 +1875,30 @@ export const API_OPERATIONS: readonly TApiOperation[] = [
     "hasBody": false
   },
   {
+    "id": "v1ProviderTools.call",
+    "method": "post",
+    "path": "/v1/provider-tools/call",
+    "summary": "",
+    "tags": [
+      "v1ProviderTools"
+    ],
+    "pathParams": [],
+    "queryParams": [],
+    "hasBody": true
+  },
+  {
+    "id": "v1ProviderTools.list",
+    "method": "post",
+    "path": "/v1/provider-tools/list",
+    "summary": "",
+    "tags": [
+      "v1ProviderTools"
+    ],
+    "pathParams": [],
+    "queryParams": [],
+    "hasBody": true
+  },
+  {
     "id": "v1Responses.responses",
     "method": "post",
     "path": "/v1/responses",
