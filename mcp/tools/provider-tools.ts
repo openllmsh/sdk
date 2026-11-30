@@ -80,9 +80,24 @@ export const readProviderToolSse = async (
         return errorResult("provider tool: malformed event");
       }
       if (event === "result") {
-        return isRecord(parsed) && Array.isArray(parsed.content)
-          ? (parsed as CallToolResult)
-          : errorResult("provider tool: malformed result");
+        if (!isRecord(parsed) || !Array.isArray(parsed.content))
+          return errorResult("provider tool: malformed result");
+        const result = parsed as CallToolResult;
+        // Connector (Apps SDK) tools put their data in `structuredContent`
+        // and only a generic "Action completed." in `content`; clients that
+        // read text (the chat, many MCP hosts) would see no data at all.
+        return isRecord(result.structuredContent)
+          ? {
+              ...result,
+              content: [
+                ...result.content,
+                {
+                  type: "text",
+                  text: JSON.stringify(result.structuredContent),
+                },
+              ],
+            }
+          : result;
       }
       const code = isRecord(parsed) ? String(parsed.code ?? "error") : "error";
       const message = isRecord(parsed) ? String(parsed.message ?? "") : "";
