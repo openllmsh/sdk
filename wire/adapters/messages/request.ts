@@ -251,6 +251,10 @@ const toolResultContentToString = (
         return "[document content omitted from tool result]";
       }
       if (b.type === "search_result") return renderSearchResult(b);
+      // ToolSearch answers with references to deferred tools. Every request
+      // tool is already forwarded as a callable function on this hop, so
+      // naming it tells the model what it can now call.
+      if (b.type === "tool_reference") return `Tool loaded: ${b.tool_name}`;
       return "[image content omitted from tool result]";
     })
     .join("\n");
