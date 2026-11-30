@@ -7,6 +7,13 @@ import type { TReasoningItem } from "../../adapters/messages/reasoning-signature
 import { buildReasoningItem } from "../../adapters/messages/reasoning-signature";
 import { canonicalToolNameOf } from "../../lib/responses-namespace";
 import { UpstreamStreamError } from "../../lib/streaming/upstream-error";
+import {
+  arrayField,
+  objectField,
+  stringArrayField,
+  stringField,
+} from "./item-fields";
+import { isServerSearchItem, serverSearchOfItem } from "./search-item";
 
 // runtime-only: Responses API events arrive as freeform JSON dicts. We
 // hand-discriminate on the `type` field. A typed Schema would have to
@@ -197,50 +204,12 @@ const baseChunk = (
   model: options.providerModelId,
 });
 
-const stringField = (
-  obj: Record<string, unknown>,
-  key: string,
-): string | undefined => {
-  const v = obj[key];
-  return typeof v === "string" ? v : undefined;
-};
-
 const numberField = (
   obj: Record<string, unknown>,
   key: string,
 ): number | undefined => {
   const v = obj[key];
   return typeof v === "number" ? v : undefined;
-};
-
-const objectField = (
-  obj: Record<string, unknown>,
-  key: string,
-): Record<string, unknown> | undefined => {
-  const v = obj[key];
-  return v !== null && typeof v === "object" && !Array.isArray(v)
-    ? (v as Record<string, unknown>)
-    : undefined;
-};
-
-const arrayField = (
-  obj: Record<string, unknown>,
-  key: string,
-): Array<unknown> | undefined => {
-  const v = obj[key];
-  return Array.isArray(v) ? v : undefined;
-};
-
-const stringArrayField = (
-  obj: Record<string, unknown>,
-  key: string,
-): ReadonlyArray<string> | undefined => {
-  const values = arrayField(obj, key);
-  if (values === undefined) return undefined;
-  const strings = values.filter(
-    (value): value is string => typeof value === "string",
-  );
-  return strings.length > 0 ? strings : undefined;
 };
 
 // apply_patch arrives as a dedicated `apply_patch`/`apply_patch_call` item OR
@@ -292,88 +261,6 @@ const isToolCallItem = (item: Record<string, unknown>): boolean =>
 //     client as an unexecutable apply_patch tool call.
 // Both map onto the canonical `server_search_calls` carrier, so the client
 // wires re-encode them exactly like Codex hosted search.
-
-/** xAI's X-search item names, pinned from the live probe. An EXPLICIT
- *  whitelist (not an `x_` prefix match): a Codex client's own passthrough
- *  custom tool that happens to start with `x_` must keep ordinary client-tool
- *  semantics. A new xAI search item name must be added here to be recognised
- *  (unlisted ones degrade to client-tool handling, never silently vanish). */
-const X_SEARCH_TOOL_NAMES: ReadonlySet<string> = new Set([
-  "x_semantic_search",
-  "x_keyword_search",
-]);
-
-const isServerSearchItem = (item: Record<string, unknown>): boolean => {
-  const type = stringField(item, "type");
-  if (type === "web_search_call") return true;
-  return (
-    type === "custom_tool_call" &&
-    X_SEARCH_TOOL_NAMES.has(stringField(item, "name") ?? "")
-  );
-};
-
-/**
- * Decode a COMPLETED server-search item. Codex represents one logical query as
- * a `search` item followed by one or more `open_page` items with distinct ids.
- * The caller attaches those page URLs to the preceding search instead of
- * emitting page operations as new searches, keeping Claude Code's count useful.
- */
-type TServerSearchItem =
-  | {
-      kind: "search";
-      id: string;
-      query: string;
-      queries?: ReadonlyArray<string>;
-      results: ReadonlyArray<{ url: string }>;
-    }
-  | { kind: "open_page"; url: string }
-  | { kind: "immediate"; call: TServerSearchCall };
-
-const serverSearchOfItem = (
-  item: Record<string, unknown>,
-): TServerSearchItem | null => {
-  if (!isServerSearchItem(item)) return null;
-  const type = stringField(item, "type");
-  if (type === "web_search_call") {
-    const action = objectField(item, "action");
-    if (action === undefined) return null;
-    const url = stringField(action, "url");
-    if (url !== undefined) return { kind: "open_page", url };
-    const id = stringField(item, "id") ?? stringField(item, "call_id");
-    if (id === undefined) return null;
-    const query =
-      stringField(action, "query") ??
-      stringField(item, "query") ??
-      stringArrayField(action, "queries")?.[0] ??
-      "";
-    const queries = stringArrayField(action, "queries");
-    const sources = arrayField(action, "sources");
-    const results =
-      sources === undefined
-        ? []
-        : sources.flatMap((source): Array<{ url: string }> => {
-            const url =
-              source !== null && typeof source === "object"
-                ? stringField(source as Record<string, unknown>, "url")
-                : undefined;
-            return url === undefined ? [] : [{ url }];
-          });
-    return { kind: "search", id, query, queries, results };
-  }
-  const id = stringField(item, "id") ?? stringField(item, "call_id");
-  if (id === undefined) return null;
-  // x_* custom tool — query rides the JSON `input` string.
-  let query = "";
-  try {
-    const input = JSON.parse(stringField(item, "input") ?? "{}") as {
-      readonly query?: unknown;
-    };
-    if (typeof input.query === "string") query = input.query;
-  } catch {
-    // Unparseable input — report the search with an empty query.
-  }
-  return { kind: "immediate", call: { id, query } };
-};
 
 const toolCallId = (item: Record<string, unknown>): string | undefined =>
   stringField(item, "call_id") ?? stringField(item, "id");
