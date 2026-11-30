@@ -212,6 +212,15 @@ export const stripToolKinds = (
   }
   const body = structuredClone(rawBody) as Record<string, unknown>;
   const removedTools: unknown[] = [];
+  // Field removals address ORIGINAL indices, so they run before any splice
+  // shifts the array under them.
+  for (const hit of hits) {
+    const field = fieldRemovalOf(hit);
+    if (field === null) continue;
+    const owner = walkTo(body, field.slice(0, -1));
+    const key = field[field.length - 1];
+    if (isRecord(owner) && typeof key === "string") delete owner[key];
+  }
   // Highest index first, so earlier removals never shift a later one.
   const removals = hits
     .filter((hit) => fieldRemovalOf(hit) === null)
@@ -232,11 +241,6 @@ export const stripToolKinds = (
   }
   for (const hit of hits) {
     if (isTopLevelOption(hit)) delete body[hit.path];
-    const field = fieldRemovalOf(hit);
-    if (field === null) continue;
-    const owner = walkTo(body, field.slice(0, -1));
-    const key = field[field.length - 1];
-    if (isRecord(owner) && typeof key === "string") delete owner[key];
   }
   for (const key of ["tools", "mcp_servers"] as const) {
     if (Array.isArray(body[key]) && body[key].length === 0) delete body[key];
