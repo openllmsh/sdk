@@ -25,6 +25,9 @@ export const kimiHandrolledAdapter: TVariantAdapter = {
       why: "Moonshot's builtin `$web_search` executes server-side; the caller only echoes its opaque arguments back.",
       evidence:
         "packages/sdk/wire/providers/kimi/web-search.ts (probed live 2026-07-15)",
+      // The Kimi request drops `responses_tools` (core/providers/kimi-code),
+      // so a Responses caller's hosted search would silently never run.
+      wires: ["anthropic", "chat"],
     },
   },
   recordKinds: ["web_search"],

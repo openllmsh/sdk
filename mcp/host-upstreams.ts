@@ -37,8 +37,10 @@ export type THostUpstreams = TMarketplaceLoad & {
   /** The provider-tools manager; undefined when not allowed. */
   readonly providerTools: Promise<TProviderToolsManager | undefined>;
   /** Marketplace upstreams plus provider-tool upstreams that list at least
-   *  one tool after one listing. Every failure fails open to fewer tools. */
-  readonly upstreams: Promise<readonly TUpstream[]>;
+   *  one tool after one listing. Lazy: only a host that reads it (the chat)
+   *  pays for the listing; the CLI drives its own through the refresh loop.
+   *  Every failure fails open to fewer tools. */
+  readonly loadUpstreams: () => Promise<readonly TUpstream[]>;
 };
 
 /** The provider upstreams whose listing reported `ok` with at least one
@@ -90,16 +92,17 @@ export const beginHostUpstreams = (
         })
       : undefined,
   );
-  const upstreams = Promise.all([
-    load.marketplacePromise.then(
-      (connected) => connected.upstreams,
-      (): readonly TUpstream[] => [],
-    ),
-    providerTools.then(async (manager): Promise<readonly TUpstream[]> => {
-      if (manager === undefined) return [];
-      await manager.refresh();
-      return availableProviderUpstreams(manager);
-    }),
-  ]).then(([marketplace, provider]) => [...marketplace, ...provider]);
-  return { ...load, providerTools, upstreams };
+  const loadUpstreams = (): Promise<readonly TUpstream[]> =>
+    Promise.all([
+      load.marketplacePromise.then(
+        (connected) => connected.upstreams,
+        (): readonly TUpstream[] => [],
+      ),
+      providerTools.then(async (manager): Promise<readonly TUpstream[]> => {
+        if (manager === undefined) return [];
+        await manager.refresh();
+        return availableProviderUpstreams(manager);
+      }),
+    ]).then(([marketplace, provider]) => [...marketplace, ...provider]);
+  return { ...load, providerTools, loadUpstreams };
 };

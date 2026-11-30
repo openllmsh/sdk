@@ -51,6 +51,15 @@ const errorResult = (text: string): CallToolResult => ({
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === "object" && !Array.isArray(v);
 
+/** Whether `text` is JSON for the same value `json` serialises. */
+const sameJson = (text: string, json: string): boolean => {
+  try {
+    return JSON.stringify(JSON.parse(text)) === json;
+  } catch {
+    return false;
+  }
+};
+
 /** The one `result` / `error` event of a call's SSE body (keepalive comments
  *  ignored). Null when the stream ended with neither. */
 export const readProviderToolSse = async (
@@ -86,14 +95,21 @@ export const readProviderToolSse = async (
         // Connector (Apps SDK) tools put their data in `structuredContent`
         // and only a generic "Action completed." in `content`; clients that
         // read text (the chat, many MCP hosts) would see no data at all.
-        return isRecord(result.structuredContent)
+        // A tool that already serialised the same data as text is left as is.
+        const structured = isRecord(result.structuredContent)
+          ? JSON.stringify(result.structuredContent)
+          : undefined;
+        return structured !== undefined &&
+          !result.content.some(
+            (part) => part.type === "text" && sameJson(part.text, structured),
+          )
           ? {
               ...result,
               content: [
                 ...result.content,
                 {
                   type: "text",
-                  text: JSON.stringify(result.structuredContent),
+                  text: structured,
                 },
               ],
             }
@@ -300,7 +316,11 @@ export const createProviderToolsUpstreams = (
   };
 };
 
-export type TProviderToolsRefreshHandle = { readonly stop: () => void };
+export type TProviderToolsRefreshHandle = {
+  readonly stop: () => void;
+  /** Settles when the connect-time listing has finished (never rejects). */
+  readonly first: Promise<void>;
+};
 
 /**
  * Keep `onChange` informed: re-list on connect (now), then every
@@ -314,15 +334,18 @@ export const startProviderToolsRefresh = (
   intervalMs: number = PROVIDER_TOOLS_REFRESH_MS,
 ): TProviderToolsRefreshHandle => {
   let stopped = false;
-  const tick = (): void => {
-    void manager.refresh().then((changed) => {
-      if (changed && !stopped) onChange();
-    });
-  };
-  tick();
-  const timer = setInterval(tick, intervalMs);
+  const tick = (): Promise<void> =>
+    manager.refresh().then(
+      (changed) => {
+        if (changed && !stopped) onChange();
+      },
+      () => {},
+    );
+  const first = tick();
+  const timer = setInterval(() => void tick(), intervalMs);
   timer.unref?.();
   return {
+    first,
     stop: () => {
       stopped = true;
       clearInterval(timer);
