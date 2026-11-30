@@ -1,17 +1,22 @@
+import type { TToolKind } from "../../../protocol/tool-kinds";
+import { kindsWithBrings } from "../../../protocol/variant-adapter";
+import { hostedToolDescriptorsOf } from "../hosted-tool-descriptors";
+import { GROK_KINDS } from "./kinds";
+
 /**
  * Grok (xAI) provider-native search — the grok analogue of
  * `codex-web-search.ts`'s hosted search. The xAI CLI chat proxy speaks the
  * OpenAI Responses wire and natively supports two SERVER-executed search
  * tools (probed live 2026-07-15 against `cli-chat-proxy.grok.com/v1/responses`):
+ * web search (the completed `web_search_call` item carries the query AND
+ * `action.sources` result urls) and X/Twitter search (executed server-side as
+ * `custom_tool_call` items named `x_semantic_search`/`x_keyword_search`,
+ * status "completed", query in the item's JSON `input`). Which tools a served
+ * `web_search` brings is the registry data in `./kinds.ts`; each tool's wire
+ * literal is the descriptor table's.
  *
- *   - `{type: "web_search"}` — web search; the completed `web_search_call`
- *     item carries the query AND `action.sources` result urls;
- *   - `{type: "x_search"}`  — X/Twitter search; executed server-side as
- *     `custom_tool_call` items named `x_semantic_search`/`x_keyword_search`
- *     (status "completed"), query in the item's JSON `input`.
- *
- * When the CLIENT declared the Anthropic `web_search_*` server tool
- * (`declaresAnthropicServerSearchTool`), the walker swaps its canonicalised
+ * When the CLIENT declared a search server tool (the shared decoder's
+ * `web_search` kind), the walker swaps its canonicalised
  * `web_search` FUNCTION tool for these native tools — one search owner per
  * turn, execution fully provider-side (no gateway loop; the turn completes
  * in one request). The chatgpt streaming decoder re-emits the lifecycle as
@@ -19,10 +24,15 @@
  * blocks + usage the client expects.
  */
 
+/** What a served `web_search` enables: itself plus everything it brings. */
+const SEARCH_BUNDLE: ReadonlyArray<TToolKind> = kindsWithBrings(GROK_KINDS, [
+  "web_search",
+]);
+
 /** The native tools injected on a search-declared grok hop. */
 export const GROK_NATIVE_SEARCH_TOOLS: ReadonlyArray<
   Readonly<Record<string, unknown>>
-> = [{ type: "web_search" }, { type: "x_search" }];
+> = hostedToolDescriptorsOf(SEARCH_BUNDLE);
 
 /**
  * Swap the canonicalised `web_search` function tool for grok's NATIVE search
@@ -47,7 +57,10 @@ const isForcedCanonicalSearchChoice = (choice: unknown): boolean =>
   (choice as { readonly type?: unknown }).type === "function" &&
   (choice as { readonly name?: unknown }).name === "web_search";
 
-export const withGrokNativeSearch = (body: unknown): unknown => {
+export const withGrokNativeSearch = (
+  body: unknown,
+  bundle: ReadonlyArray<TToolKind> = SEARCH_BUNDLE,
+): unknown => {
   if (body === null || typeof body !== "object") return body;
   const record = body as Record<string, unknown>;
   const { tool_choice: toolChoice, ...rest } = record;
@@ -62,9 +75,9 @@ export const withGrokNativeSearch = (body: unknown): unknown => {
         : [],
     ),
   );
-  const injected = GROK_NATIVE_SEARCH_TOOLS.filter(
-    (t) => !present.has(t.type as string),
-  );
+  const injected = bundle
+    .flatMap((kind) => hostedToolDescriptorsOf([kind]))
+    .filter((t) => !present.has(t.type as string));
   // No early no-op return here, unlike the chatgpt twin: the walker calls this
   // ONLY on a search-declared turn, where injecting the native tools is the
   // whole point — a body that merely lacks the canonical function still needs

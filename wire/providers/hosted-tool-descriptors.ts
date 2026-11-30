@@ -49,3 +49,12 @@ export const withHostedToolDescriptors = (
   });
   return added.length === 0 ? body : { ...record, tools: [...tools, ...added] };
 };
+
+/** The descriptors of `kinds`, in order; a kind without one contributes none. */
+export const hostedToolDescriptorsOf = (
+  kinds: ReadonlyArray<TToolKind>,
+): ReadonlyArray<THostedToolDescriptor> =>
+  kinds.flatMap((kind) => {
+    const descriptor = HOSTED_TOOL_DESCRIPTORS[kind];
+    return descriptor === undefined ? [] : [descriptor];
+  });
