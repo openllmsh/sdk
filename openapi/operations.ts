@@ -527,6 +527,18 @@ export const API_OPERATIONS: readonly TApiOperation[] = [
     "hasBody": false
   },
   {
+    "id": "enterprise.submitInquiry",
+    "method": "post",
+    "path": "/enterprise/inquiries",
+    "summary": "",
+    "tags": [
+      "enterprise"
+    ],
+    "pathParams": [],
+    "queryParams": [],
+    "hasBody": true
+  },
+  {
     "id": "gravity.appOpen",
     "method": "post",
     "path": "/gravity/app-open",
