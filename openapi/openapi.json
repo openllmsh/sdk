@@ -89131,6 +89131,9 @@
       "name": "adminConnector"
     },
     {
+      "name": "adminEnterprise"
+    },
+    {
       "name": "daemonDoctorReports"
     },
     {
