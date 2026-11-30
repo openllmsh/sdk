@@ -8,6 +8,7 @@ import {
   isolationFragmentOf,
   mapAdapterBody,
 } from "../../../protocol/variant-adapter";
+import { withHostedToolDescriptors } from "../hosted-tool-descriptors";
 import { serverSearchRecordsOfItem } from "./search-item";
 import { withChatGptNativeSearch } from "./web-search";
 
@@ -24,9 +25,16 @@ export const chatgptHandrolledAdapter: TVariantAdapter = {
   recordKinds: ["web_search"],
   isolation: [],
   isolate: (scopes) => isolationFragmentOf("body", [], scopes),
+  // Swap the canonicalised `web_search` function for the hosted tool, then make
+  // sure the hosted tool is present: a Chat `web_search_options` declaration
+  // leaves no canonical function to swap, yet still declares search.
   enable: (req, served) =>
     served.includes("web_search")
-      ? mapAdapterBody(req, withChatGptNativeSearch)
+      ? mapAdapterBody(req, (body) =>
+          withHostedToolDescriptors(withChatGptNativeSearch(body), [
+            "web_search",
+          ]),
+        )
       : req,
   records: serverSearchRecordsOfItem,
 };

@@ -51,10 +51,7 @@ export const withChatGptNativeSearch = (body: unknown): unknown => {
       typeof tool === "object" &&
       (tool as { readonly type?: unknown }).type === "web_search",
   );
-  // Already native and nothing to swap: leave the body alone. A DECLARED search
-  // with neither (a Chat `web_search_options` leaves no canonical function)
-  // still gets the native tool.
-  if (!removedCanonicalSearch && nativeSearchPresent) return body;
+  if (!removedCanonicalSearch && !nativeSearchPresent) return body;
 
   return {
     ...rest,
