@@ -11,7 +11,7 @@
  *   - `unsupported` neither; the walker declines to a later hop that maps it,
  *                   else strips it and reports.
  */
-import type { TToolKind } from "./tool-kinds";
+import type { TToolKind, TToolWire } from "./tool-kinds";
 import { TOOL_KINDS } from "./tool-kinds";
 import type { TVariantToolKinds } from "./variant-adapter";
 
@@ -36,6 +36,18 @@ export const isOverrideStrippedKind = (kind: TToolHitKind): boolean =>
   (TOOL_KINDS[kind] as { readonly override?: { readonly action: string } })
     .override?.action === "strip";
 
+/** True when `kinds` serves `kind` from the request `wire` (an entry with no
+ *  `wires` serves every wire; one with `wires` needs the wire given). */
+export const servesToolKind = (
+  kinds: TVariantToolKinds,
+  kind: TToolKind | "unknown",
+  wire?: TToolWire,
+): boolean => {
+  if (kind === "unknown" || !(kind in kinds)) return false;
+  const wires = kinds[kind]?.wires;
+  return wires === undefined || (wire !== undefined && wires.includes(wire));
+};
+
 const unique = (
   kinds: ReadonlyArray<TToolHitKind>,
 ): ReadonlyArray<TToolHitKind> => [...new Set(kinds)];
@@ -43,6 +55,8 @@ const unique = (
 export const toolCapabilityOf = (
   source: TCapabilitySource,
   kinds: ReadonlyArray<TToolHitKind>,
+  /** The request wire the kinds were decoded from. */
+  wire?: TToolWire,
 ): TToolCapability => {
   const served: TToolHitKind[] = [];
   const ignored: TToolHitKind[] = [];
@@ -50,7 +64,7 @@ export const toolCapabilityOf = (
   for (const kind of unique(kinds)) {
     if (isOverrideStrippedKind(kind)) ignored.push(kind);
     else if (source.passthrough === true) served.push(kind);
-    else if (kind !== "unknown" && kind in source.kinds) served.push(kind);
+    else if (servesToolKind(source.kinds, kind, wire)) served.push(kind);
     else unsupported.push(kind);
   }
   return { served, ignored, unsupported };

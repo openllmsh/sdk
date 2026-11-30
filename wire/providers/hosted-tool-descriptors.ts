@@ -15,7 +15,7 @@ export const HOSTED_TOOL_DESCRIPTORS: Readonly<
 > = {
   web_search: { type: "web_search" },
   x_search: { type: "x_search" },
-  code_execution: { type: "code_interpreter" },
+  code_execution_container: { type: "code_interpreter" },
 };
 
 const typeOf = (tool: unknown): string | null =>

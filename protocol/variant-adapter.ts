@@ -24,7 +24,7 @@ import type {
   TProviderToolProvider,
 } from "./provider-tools";
 import type { TSubscriptionProviderSlug } from "./subscription-provider";
-import type { TToolKind, TToolScope } from "./tool-kinds";
+import type { TToolKind, TToolScope, TToolWire } from "./tool-kinds";
 
 export type TAdapterVariant = TBridgeVariant | "handrolled";
 
@@ -48,6 +48,10 @@ export type TAdapterFact = {
 /** One kind an adapter serves; `brings` lists kinds the vendor adds with it. */
 export type TVariantToolKind = TAdapterFact & {
   readonly brings?: ReadonlyArray<TToolKind>;
+  /** Request wires this entry serves the kind from. Omitted: every wire. A
+   *  kind that two wires file differently (Responses `code_interpreter` runs on
+   *  Grok, Anthropic `code_execution_*` does not) lists the wires that do. */
+  readonly wires?: ReadonlyArray<TToolWire>;
 };
 
 export type TVariantToolKinds = Readonly<

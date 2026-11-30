@@ -21,8 +21,9 @@ export const GROK_KINDS: TVariantToolKinds = {
     evidence:
       "live check 2026-11-30: Grok x_search on the CLI proxy returned a real X post link (issue #1120 §7)",
   },
-  code_execution: {
-    why: "xAI's `code_interpreter` is stateless ('doesn't persist between requests'), so it stays layer 2.",
+  code_execution_container: {
+    wires: ["responses"],
+    why: "A Responses `code_interpreter` reaches xAI verbatim and runs there. The kind is wire-scoped: Anthropic `code_execution_*` files under the same kind but Grok cannot run it, so only the Responses wire is served.",
     evidence:
       "https://docs.x.ai/docs/guides/tools/code-execution-tool; live check 2026-11-30: Grok code_interpreter executed, input tokens rose 1,227 -> 4,023 (issue #1120 §7)",
   },
