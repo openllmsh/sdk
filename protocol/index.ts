@@ -49,6 +49,7 @@ export * from "./plan-surface";
 export * from "./provider-models";
 export * from "./provider-status";
 export * from "./provider-tier";
+export * from "./provider-tool-catalog";
 export * from "./provider-tools";
 export * from "./provider-usage";
 export * from "./providers";
