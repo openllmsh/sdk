@@ -112,6 +112,12 @@ export const ProviderToolsProviderListing = S.Struct({
   provider: ProviderToolProvider,
   status: S.Literals(["ok", "unavailable"]),
   tools: S.Array(ProviderToolDescriptor),
+  /**
+   * The `account_hash`es signed in on the device that answered: what a caller
+   * passes as `account` to pin a call. Hashes only, never an account id or
+   * email. Absent when the provider is unavailable.
+   */
+  accounts: S.optional(S.Array(AccountHash)),
   error: S.optional(ProviderToolErrorCode),
 });
 export type TProviderToolsProviderListing = S.Schema.Type<
