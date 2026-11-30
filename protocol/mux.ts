@@ -441,18 +441,18 @@ export const TunnelForwardHeaders = S.Struct({
     S.String.check(S.isMaxLength(PERMISSION_CLAIM_B64_MAX)),
   ),
   /**
-   * The subscription provider a fleet consumer could not serve itself and
-   * is asking this peer for. Mapped to {@link FLEET_PROVIDER_HEADER}; a peer
-   * that can't serve it answers with {@link FLEET_DECLINE_HEADER} instead of
-   * walking on to a later hop.
-   */
-  /**
    * The `account_hash` a provider-tool call targets (the account index is local
    * to one device). Only meaningful on the provider-tool surfaces, where the
    * serving daemon resolves it to its own account; absent means the current
    * one.
    */
   provider_account: S.optional(S.String.check(S.isMaxLength(128))),
+  /**
+   * The subscription provider a fleet consumer could not serve itself and
+   * is asking this peer for. Mapped to {@link FLEET_PROVIDER_HEADER}; a peer
+   * that can't serve it answers with {@link FLEET_DECLINE_HEADER} instead of
+   * walking on to a later hop.
+   */
   fleet_provider: S.optional(S.String.check(S.isMaxLength(64))),
   fleet_model: S.optional(S.String.check(S.isMaxLength(256))),
 });
@@ -810,6 +810,7 @@ export const parseStreamOpenPayload = (
       "team_grant",
       "hop_grant",
       "permission_claim",
+      "provider_account",
       "fleet_provider",
       "fleet_model",
     ])
