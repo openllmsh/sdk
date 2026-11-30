@@ -151,6 +151,13 @@ export type TProviderToolAccount = {
 export type TProviderToolCallOptions = {
   readonly signal: AbortSignal;
   readonly timeoutMs: number;
+  /**
+   * For a vendor call that cannot be cancelled (Codex app-server has no cancel
+   * for `mcpServer/tool/call`): register the work still running after an abort.
+   * The daemon keeps the call's capacity slot until it ends or a bounded grace
+   * passes, so an abandoned tool never runs behind a free slot.
+   */
+  readonly holdSlot?: (finished: Promise<void>) => void;
 };
 
 /**
