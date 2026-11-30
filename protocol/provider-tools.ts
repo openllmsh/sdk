@@ -20,6 +20,17 @@ export const PROVIDER_TOOL_PROVIDERS = ["claude", "codex"] as const;
 export type TProviderToolProvider = (typeof PROVIDER_TOOL_PROVIDERS)[number];
 export const ProviderToolProvider = S.Literals(PROVIDER_TOOL_PROVIDERS);
 
+/**
+ * The subscription provider slug each tool host serves. The protocol names
+ * (`claude`, `codex`) are the `<provider>__<tool>` upstream ids.
+ */
+export const PROVIDER_TOOL_SUBSCRIPTION_PROVIDER: Readonly<
+  Record<TProviderToolProvider, string>
+> = {
+  claude: "claude_code",
+  codex: "chatgpt",
+};
+
 /** A call request body is at most 2 MiB (bytes), checked before parsing. */
 export const PROVIDER_TOOL_CALL_MAX_BYTES = 2 * 1024 * 1024;
 
