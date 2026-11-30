@@ -1,5 +1,6 @@
 import type { TToolHitKind, TToolWire } from "@openllmsh/sdk/protocol";
 
+import { isRecord } from "./collector";
 import { decodeToolKinds } from "./decode";
 import type { TToolKindDecoding, TToolKindHit } from "./types";
 
@@ -79,9 +80,6 @@ export const strippableToolKinds = (
   );
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
 const walkTo = (root: unknown, path: ReadonlyArray<TSegment>): unknown =>
   path.reduce<unknown>((node, segment) => {
     if (typeof segment === "number") {
@@ -96,29 +94,68 @@ const nameOf = (tool: unknown): string | null =>
 const typeOf = (tool: unknown): string | null =>
   isRecord(tool) && typeof tool.type === "string" ? tool.type : null;
 
-/** True when `choice` forces one of the removed tools (by name or type). */
-const forcesRemoved = (
-  choice: unknown,
-  removed: ReadonlyArray<unknown>,
+/** A tool type without its `_preview` / date suffix: its family. */
+const familyOf = (type: string): string =>
+  type.replace(/(?:_preview)?(?:_\d{8}|_\d{4}_\d{2}_\d{2})?$/, "");
+
+/** True when the chosen tool entry names one of the removed tools. */
+const entryNamesRemoved = (
+  entry: unknown,
+  names: ReadonlySet<string>,
+  families: ReadonlySet<string>,
 ): boolean => {
-  if (!isRecord(choice)) return false;
-  const names = new Set(removed.flatMap((tool) => nameOf(tool) ?? []));
-  const types = new Set(removed.flatMap((tool) => typeOf(tool) ?? []));
+  if (!isRecord(entry)) return false;
   const chosenName =
-    typeof choice.name === "string"
-      ? choice.name
-      : isRecord(choice.function) && typeof choice.function.name === "string"
-        ? choice.function.name
+    typeof entry.name === "string"
+      ? entry.name
+      : isRecord(entry.function) && typeof entry.function.name === "string"
+        ? entry.function.name
         : null;
   if (chosenName !== null && names.has(chosenName)) return true;
   return (
-    typeof choice.type === "string" &&
-    choice.type !== "function" &&
-    choice.type !== "tool" &&
-    choice.type !== "any" &&
-    choice.type !== "auto" &&
-    types.has(choice.type)
+    typeof entry.type === "string" &&
+    entry.type !== "function" &&
+    entry.type !== "tool" &&
+    entry.type !== "any" &&
+    entry.type !== "auto" &&
+    entry.type !== "allowed_tools" &&
+    families.has(familyOf(entry.type))
   );
+};
+
+/**
+ * The `tool_choice` after the removal: `undefined` when it forced a removed
+ * tool (by name, or by type FAMILY so `web_search_preview` matches a removed
+ * `web_search_20250305`), the list with the removed entries filtered out for an
+ * `allowed_tools` choice (undefined when none is left), else the choice as is.
+ */
+const choiceAfterRemoval = (
+  choice: unknown,
+  removed: ReadonlyArray<unknown>,
+): unknown => {
+  if (!isRecord(choice)) return choice;
+  const names = new Set(removed.flatMap((tool) => nameOf(tool) ?? []));
+  const families = new Set(
+    removed.flatMap((tool) => {
+      const type = typeOf(tool);
+      return type === null ? [] : [familyOf(type)];
+    }),
+  );
+  if (choice.type === "allowed_tools") {
+    // Responses: `tools` on the choice; Chat: nested under `allowed_tools`.
+    const holder = isRecord(choice.allowed_tools)
+      ? choice.allowed_tools
+      : choice;
+    const listed = Array.isArray(holder.tools) ? holder.tools : [];
+    const kept = listed.filter(
+      (entry) => !entryNamesRemoved(entry, names, families),
+    );
+    if (kept.length === listed.length) return choice;
+    if (kept.length === 0) return undefined;
+    const next = { ...holder, tools: kept };
+    return holder === choice ? next : { ...choice, allowed_tools: next };
+  }
+  return entryNamesRemoved(choice, names, families) ? undefined : choice;
 };
 
 export type TStripResult = {
@@ -165,11 +202,13 @@ export const stripToolKinds = (
   for (const key of ["tools", "mcp_servers"] as const) {
     if (Array.isArray(body[key]) && body[key].length === 0) delete body[key];
   }
-  if (
-    body.tool_choice !== undefined &&
-    (body.tools === undefined || forcesRemoved(body.tool_choice, removedTools))
-  ) {
-    delete body.tool_choice;
+  if (body.tool_choice !== undefined) {
+    const next =
+      body.tools === undefined
+        ? undefined
+        : choiceAfterRemoval(body.tool_choice, removedTools);
+    if (next === undefined) delete body.tool_choice;
+    else body.tool_choice = next;
   }
   const stripped = [...new Set(hits.map((hit) => hit.kind))];
   return { body, stripped };

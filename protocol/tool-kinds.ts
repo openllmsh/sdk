@@ -180,6 +180,9 @@ export const TOOL_KINDS = {
       anthropic: ["bash", "text_editor", "computer", "memory"],
       responses: [
         "local_shell",
+        "shell",
+        "computer",
+        "text_editor",
         "computer_use",
         "apply_patch",
         "tool_search",
@@ -191,17 +194,13 @@ export const TOOL_KINDS = {
     },
     why: "The caller defines or runs these itself (client-schema tools, local shell, Codex's tool_search). Typeless Anthropic tools `{name, input_schema}` and Responses/Chat function tools are caller-owned by shape and are recognised by the decoders.",
     evidence:
-      "tests/matrix/codex-harness/fixtures/codex-0.136-tools-request.json; tests/wire/fixtures/claude-code-2.1.332-request.json",
+      "tests/matrix/codex-harness/fixtures/codex-0.136-tools-request.json; tests/wire/fixtures/claude-code-2.1.332-request.json; OpenAI Responses tool types the CLIENT executes: `local_shell`, `shell` (https://platform.openai.com/docs/guides/tools-shell), `computer` / `computer_use_preview` (https://platform.openai.com/docs/guides/tools-computer-use), `apply_patch` (https://platform.openai.com/docs/guides/tools-apply-patch); Codex ToolSpec local_shell/function/custom in ref/codex-rust-v0.144.1/codex-rs/tools/src/tool_spec.rs",
   },
 } as const satisfies Record<string, TToolKindEntry>;
 
 export type TToolKind = keyof typeof TOOL_KINDS;
 
 const FAMILY_SUFFIX = "(?:_preview)?(?:_\\d{8}|_\\d{4}_\\d{2}_\\d{2})?";
-
-/** True when `type` is `family`, optionally `_preview`, optionally dated. */
-export const matchToolFamily = (type: string, family: string): boolean =>
-  type === family || new RegExp(`^${family}${FAMILY_SUFFIX}$`).test(type);
 
 type TFamilyIndex = ReadonlyArray<{
   readonly kind: TToolKind;

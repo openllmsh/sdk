@@ -280,14 +280,6 @@ export const KIND_CLIENT_FUNCTION_NAMES: Readonly<
 > = { web_search: "web_search" };
 
 /**
- * The "always served" stub (step 3b-4): until the access and capability
- * verdicts exist, every route that can serve `web_search` serves it, exactly
- * as today. The real "a served kind removes the caller's same-named function"
- * rule lands in step 4 (T6/T8) by passing the verdict's served kinds instead.
- */
-export const ALWAYS_SERVED_KINDS: ReadonlyArray<TToolKind> = ["web_search"];
-
-/**
  * Drop each caller function tool that a served kind replaces. Other caller
  * tools, including ones whose names merely contain the word, pass unchanged.
  * The ONE suppress function (it replaces the Codex and Muse helpers).
@@ -306,14 +298,6 @@ export const suppressServedKindClientTools = <
   );
   return tools.filter((tool) => !dropped.has(tool.name));
 };
-
-/** `suppressServedKindClientTools` under the always-served stub (step 3b-4). */
-export const suppressAlwaysServedClientTools = <
-  T extends { readonly name: string },
->(
-  tools: ReadonlyArray<T>,
-): ReadonlyArray<T> =>
-  suppressServedKindClientTools(tools, ALWAYS_SERVED_KINDS);
 
 /**
  * The record kinds the runs of `kinds` (and of what they bring) report,
