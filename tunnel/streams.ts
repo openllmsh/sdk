@@ -847,6 +847,12 @@ export type TAgentStreamSecureOptions = {
 };
 
 export type TAgentStreamOptions = {
+  /**
+   * The cloud-signed permission claim for this device (consumer `browser`),
+   * carried in the OPEN. Omitted means the daemon treats the stream as public
+   * only.
+   */
+  readonly permissionClaim?: string;
   readonly signal?: AbortSignal;
   /** Max wait for `open_ack`; defaults to {@link AGENT_OPEN_TIMEOUT_MS}. */
   readonly headTimeoutMs?: number;
@@ -909,7 +915,14 @@ export const agentStream = (
   channel: TMuxChannel,
   options: TAgentStreamOptions = {},
 ): Promise<TAgentStreamResult> => {
-  const rawStream = channel.openStream(encodeJsonPayload({ kind: "agent" }));
+  const rawStream = channel.openStream(
+    encodeJsonPayload({
+      kind: "agent",
+      ...(options.permissionClaim === undefined
+        ? {}
+        : { permission_claim: options.permissionClaim }),
+    }),
+  );
   const headTimeoutMs = options.headTimeoutMs ?? AGENT_OPEN_TIMEOUT_MS;
   const heartbeatIntervalMs =
     options.heartbeatIntervalMs ?? AGENT_HEARTBEAT_INTERVAL_MS;

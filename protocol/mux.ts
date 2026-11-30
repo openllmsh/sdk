@@ -765,6 +765,7 @@ export const parseStreamOpenPayload = (
       "provider",
       "model",
       "voice",
+      "permission_claim",
     ])
   ) {
     return null;

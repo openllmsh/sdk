@@ -32,6 +32,7 @@
 import { Schema as S } from "effect";
 import * as Result from "effect/Result";
 import { SESSION_ID_PATTERN } from "./local-session";
+import { PERMISSION_CLAIM_B64_MAX } from "./permission-claim";
 
 /**
  * Capability advertising `kind:"agent"` stream support. Consumers MUST check
@@ -154,6 +155,14 @@ const DetailText = S.String.check(S.isMaxLength(AGENT_DETAIL_TEXT_MAX_LENGTH));
  */
 export const AgentStreamOpenPayload = S.Struct({
   kind: S.Literal("agent"),
+  /**
+   * Cloud-signed permission claim (`permission-claim.ts`, consumer `browser`,
+   * `aud` = the serving device) the daemon verifies with its own per-device
+   * key. Absent means public only; the daemon reads it from nowhere else.
+   */
+  permission_claim: S.optional(
+    S.String.check(S.isMaxLength(PERMISSION_CLAIM_B64_MAX)),
+  ),
 });
 export type TAgentStreamOpenPayload = S.Schema.Type<
   typeof AgentStreamOpenPayload
