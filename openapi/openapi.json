@@ -16077,7 +16077,8 @@
                               "marketplace.manage",
                               "daemon.use",
                               "billing.manage",
-                              "account.manage"
+                              "account.manage",
+                              "provider_account.use"
                             ]
                           }
                         },
@@ -23714,7 +23715,8 @@
                                         "marketplace.manage",
                                         "daemon.use",
                                         "billing.manage",
-                                        "account.manage"
+                                        "account.manage",
+                                        "provider_account.use"
                                       ]
                                     }
                                   },
@@ -24722,7 +24724,8 @@
                                     "marketplace.manage",
                                     "daemon.use",
                                     "billing.manage",
-                                    "account.manage"
+                                    "account.manage",
+                                    "provider_account.use"
                                   ]
                                 }
                               },
@@ -25422,7 +25425,8 @@
                                     "marketplace.manage",
                                     "daemon.use",
                                     "billing.manage",
-                                    "account.manage"
+                                    "account.manage",
+                                    "provider_account.use"
                                   ]
                                 }
                               },
@@ -26030,7 +26034,8 @@
                                     "marketplace.manage",
                                     "daemon.use",
                                     "billing.manage",
-                                    "account.manage"
+                                    "account.manage",
+                                    "provider_account.use"
                                   ]
                                 }
                               },
@@ -26872,7 +26877,8 @@
                                   "marketplace.manage",
                                   "daemon.use",
                                   "billing.manage",
-                                  "account.manage"
+                                  "account.manage",
+                                  "provider_account.use"
                                 ]
                               }
                             },
@@ -32406,7 +32412,8 @@
                                   "marketplace.manage",
                                   "daemon.use",
                                   "billing.manage",
-                                  "account.manage"
+                                  "account.manage",
+                                  "provider_account.use"
                                 ]
                               }
                             },
@@ -33121,7 +33128,8 @@
                                         "marketplace.manage",
                                         "daemon.use",
                                         "billing.manage",
-                                        "account.manage"
+                                        "account.manage",
+                                        "provider_account.use"
                                       ]
                                     }
                                   },
@@ -33336,7 +33344,8 @@
                                         "marketplace.manage",
                                         "daemon.use",
                                         "billing.manage",
-                                        "account.manage"
+                                        "account.manage",
+                                        "provider_account.use"
                                       ]
                                     }
                                   },
@@ -34501,7 +34510,8 @@
                                 "marketplace.manage",
                                 "daemon.use",
                                 "billing.manage",
-                                "account.manage"
+                                "account.manage",
+                                "provider_account.use"
                               ]
                             }
                           },
@@ -36914,7 +36924,8 @@
                                 "marketplace.manage",
                                 "daemon.use",
                                 "billing.manage",
-                                "account.manage"
+                                "account.manage",
+                                "provider_account.use"
                               ]
                             }
                           },

@@ -47,6 +47,7 @@ export const Permission = S.Literals([
   "daemon.use",
   "billing.manage",
   "account.manage",
+  "provider_account.use",
 ]);
 export type TPermission = S.Schema.Type<typeof Permission>;
 /** The highest requests-a-minute limit a key can be given. */
@@ -159,6 +160,13 @@ export const ACCOUNT_PERMISSIONS = [
   "marketplace.manage",
   "billing.manage",
   "account.manage",
+] as const satisfies ReadonlyArray<TPermission>;
+/**
+ * Use of the serving vendor account's own persistent features (connectors,
+ * memories, stored state). Opt-in per key; never in a new key's default.
+ */
+export const PROVIDER_ACCOUNT_PERMISSIONS = [
+  "provider_account.use",
 ] as const satisfies ReadonlyArray<TPermission>;
 /**
  * Every key minted from now on, device or not: it can run AI on any model and
