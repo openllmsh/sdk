@@ -29,11 +29,6 @@ const SEARCH_BUNDLE: ReadonlyArray<TToolKind> = kindsWithBrings(GROK_KINDS, [
   "web_search",
 ]);
 
-/** The native tools injected on a search-declared grok hop. */
-export const GROK_NATIVE_SEARCH_TOOLS: ReadonlyArray<
-  Readonly<Record<string, unknown>>
-> = hostedToolDescriptorsOf(SEARCH_BUNDLE);
-
 /**
  * Swap the canonicalised `web_search` function tool for grok's NATIVE search
  * tools on a BUILT Responses-wire payload. Every other tool passes through

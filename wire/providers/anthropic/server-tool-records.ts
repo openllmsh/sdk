@@ -49,6 +49,11 @@ const searchRecord = (
 ): TProviderToolRecord | null => {
   const query = stringOf(asObject(use.input)?.query);
   if (query === undefined) return null;
+  // Anthropic does not bill (or count in `web_search_requests`) a search whose
+  // result is a `web_search_tool_result_error`, so it is no record.
+  if (asObject(result.content)?.type === "web_search_tool_result_error") {
+    return null;
+  }
   const items = Array.isArray(result.content) ? result.content : [];
   const results = items.flatMap(
     (item): Array<{ url: string; title?: string }> => {

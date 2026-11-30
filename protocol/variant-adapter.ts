@@ -86,8 +86,8 @@ export type TRound = {
 
 /**
  * One vendor account feature that must be off unless the request's scopes
- * include `account`. Declared as data now; the pipeline calls `isolate` in
- * step 4 (T12), because its input, the scopes, only exists after step 3.
+ * include `account`. Declared as data; the pipeline calls `isolate`
+ * once the request's scopes are known.
  */
 export type TIsolateSwitch = TAdapterFact & {
   /** The vendor's own switch (a config key, a flag, an env name). */
@@ -117,7 +117,7 @@ export type TVariantAdapter = {
   readonly isolation: ReadonlyArray<TIsolateSwitch>;
   /** The adapter request with account features on only when `scopes` include
    *  `account`, and off otherwise (team hops, keys without the permission, a
-   *  missing claim). Declared on the contract; wired in step 4 (T12). */
+   *  missing claim). */
   isolate(scopes: ReadonlySet<TToolScope>): TAdapterRequest;
   /** Kinds → the vendor's own switches. */
   enable(
