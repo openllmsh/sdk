@@ -48,15 +48,34 @@ const isStrippableHit = (hit: TToolKindHit): boolean =>
   isTopLevelOption(hit) || removalOf(hit) !== null;
 
 /**
+ * The hits a ROUTE'S capability is judged on. A tool entry with no `type` at
+ * all is shapeless, not a vendor tool: the decoders fail it closed for ACCESS,
+ * but no route "runs" it, so it is never a capability question and always
+ * passes through as the caller sent it.
+ */
+export const capabilityHitsOf = (
+  decoding: TToolKindDecoding,
+): ReadonlyArray<TToolKindHit> =>
+  decoding.hits.filter((hit) => !(hit.kind === "unknown" && hit.type === null));
+
+/** Distinct kinds of {@link capabilityHitsOf}, first-seen order. */
+export const capabilityKindsOf = (
+  decoding: TToolKindDecoding,
+): ReadonlyArray<TToolHitKind> => [
+  ...new Set(capabilityHitsOf(decoding).map((hit) => hit.kind)),
+];
+
+/**
  * The kinds whose every hit sits in a removable place. An unsupported kind
  * outside this list is served unchanged rather than stripped.
  */
 export const strippableToolKinds = (
   decoding: TToolKindDecoding,
 ): ReadonlyArray<TToolHitKind> => {
-  const kinds = new Set<TToolHitKind>(decoding.hits.map((hit) => hit.kind));
+  const hits = capabilityHitsOf(decoding);
+  const kinds = new Set<TToolHitKind>(hits.map((hit) => hit.kind));
   return [...kinds].filter((kind) =>
-    decoding.hits.every((hit) => hit.kind !== kind || isStrippableHit(hit)),
+    hits.every((hit) => hit.kind !== kind || isStrippableHit(hit)),
   );
 };
 
@@ -115,7 +134,7 @@ export const stripToolKinds = (
   kinds: ReadonlyArray<TToolHitKind>,
 ): TStripResult => {
   const decoding = decodeToolKinds(wire, rawBody);
-  const hits = decoding.hits.filter(
+  const hits = capabilityHitsOf(decoding).filter(
     (hit) => kinds.includes(hit.kind) && isStrippableHit(hit),
   );
   if (hits.length === 0 || !isRecord(rawBody)) {
