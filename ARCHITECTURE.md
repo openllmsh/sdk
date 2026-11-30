@@ -58,9 +58,9 @@ Four `protocol/` modules and one decoder folder carry the tool-access model:
 - `tool-access.ts` decides access from the key's permissions
   (`provider_account.use` for layer 3); `variant-adapter.ts` is the per-route
   capability and enable/isolate/approve/records contract (adapters are data in
-  `wire/providers/*`, `STRIPPED_TOOLS_HEADER` and the dropped-record header are
-  defined here once); `provider-tool-record.ts` is the canonical record of a
-  provider-run tool and its per-wire encode/drop table.
+  `wire/providers/*`); `provider-tool-record.ts` is the canonical record of a
+  provider-run tool and its per-wire encode/drop table, and defines
+  `STRIPPED_TOOLS_HEADER` and the dropped-record header once.
 - `permission-claim.ts` is the HMAC-signed claim a device checks (`aud` = its
   key id, `consumer`, `perms`, `policy_rev`, `exp` capped at the key's own
   expiry). `provider-tools.ts` and `mcp/tools/provider-tools.ts` are the

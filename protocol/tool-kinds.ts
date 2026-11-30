@@ -86,13 +86,6 @@ export const TOOL_KINDS = {
     evidence:
       "https://docs.anthropic.com/en/docs/agents-and-tools/mcp-connector; issue #1120 Build decisions Q1",
   },
-  code_execution: {
-    scope: "public",
-    families: {},
-    why: "Stateless code execution (Grok: 'doesn't persist between requests'). No wire type is unambiguously stateless, so no family decodes to it; a route's adapter declares it.",
-    evidence:
-      "https://docs.x.ai/docs/guides/tools/code-execution-tool; live check 2026-11-30: Grok code_interpreter executed (issue #1120 §7)",
-  },
   image_generation: {
     scope: "public",
     families: { responses: ["image_generation"] },

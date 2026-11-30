@@ -80,8 +80,10 @@ export const checkToolAccess = (
 export const TOOL_ACCESS_ENFORCED: boolean = false;
 
 /**
- * API-key providers whose upstream keeps a stored response (OpenAI and xAI,
- * 30 days): the only hops that can honour `store: true`. Data, not a branch:
+ * API-key providers whose upstream keeps a stored response (OpenAI, 30 days):
+ * the only hops that can honour `store: true`. xAI also stores, but its
+ * Responses route is the `grok` subscription (daemon-served, never an API
+ * key), so it is not listed. Data, not a branch:
  * every other hop (a subscription route, a local server, Anthropic, a custom
  * endpoint) never stores, whatever the caller sent.
  */
@@ -92,11 +94,11 @@ export const STORING_API_KEY_PROVIDERS: Readonly<
     why: "OpenAI keeps a stored response for 30 days when `store` is true.",
     evidence: "https://platform.openai.com/docs/api-reference/responses/create",
   },
-  grok: {
-    why: "xAI keeps a stored response for 30 days when `store` is true.",
-    evidence: "https://docs.x.ai/docs/guides/responses-api",
-  },
 };
+
+/** Can this provider's upstream keep a stored response at all? */
+export const providerCanStore = (provider: string): boolean =>
+  Object.hasOwn(STORING_API_KEY_PROVIDERS, provider);
 
 /**
  * May this hop keep a stored response? Only a hop that can store, for an
@@ -109,7 +111,7 @@ export const hopMayStore = (params: {
   readonly arrival: TToolArrival;
   readonly key: TToolAccessKey | null;
 }): boolean =>
-  Object.hasOwn(STORING_API_KEY_PROVIDERS, params.provider) &&
+  providerCanStore(params.provider) &&
   allowedScopes(params.arrival, params.key).includes("account");
 
 /** Access refused: the key (or the team arrival) may not use the scope. */

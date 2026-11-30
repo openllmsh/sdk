@@ -42,6 +42,20 @@ const removalOf = (
   return null;
 };
 
+/**
+ * A reference INSIDE a tool entry (`tools[0].container`, `.container.id`,
+ * `.container.file_ids`): stripping it removes that one field, never the whole
+ * `code_interpreter` entry the reference sits on. Null for anything else.
+ */
+const fieldRemovalOf = (hit: TToolKindHit): TSegment[] | null => {
+  if (hit.kind !== "container_ref" && hit.kind !== "file_ref") return null;
+  const root = removalOf(hit);
+  if (root === null) return null;
+  const segments = segmentsOf(hit.path);
+  const field = segments.slice(root.parent.length + 1);
+  return field.length > 0 ? [...root.parent, root.index, ...field] : null;
+};
+
 const isTopLevelOption = (hit: TToolKindHit): boolean =>
   hit.path === "web_search_options";
 
@@ -98,11 +112,20 @@ const typeOf = (tool: unknown): string | null =>
 const familyOf = (type: string): string =>
   type.replace(/(?:_preview)?(?:_\d{8}|_\d{4}_\d{2}_\d{2})?$/, "");
 
-/** True when the chosen tool entry names one of the removed tools. */
+const labelOf = (tool: unknown): string | null =>
+  isRecord(tool) && typeof tool.server_label === "string"
+    ? tool.server_label
+    : null;
+
+/**
+ * True when the chosen tool entry names one of the REMOVED tools: by name when
+ * both carry one, else by type family (so `web_search_preview` matches a
+ * removed `web_search_20250305`) and, for a server-labelled tool (MCP), by
+ * label. A choice of a tool that stays is never dropped.
+ */
 const entryNamesRemoved = (
   entry: unknown,
-  names: ReadonlySet<string>,
-  families: ReadonlySet<string>,
+  removed: ReadonlyArray<unknown>,
 ): boolean => {
   if (!isRecord(entry)) return false;
   const chosenName =
@@ -111,16 +134,35 @@ const entryNamesRemoved = (
       : isRecord(entry.function) && typeof entry.function.name === "string"
         ? entry.function.name
         : null;
-  if (chosenName !== null && names.has(chosenName)) return true;
-  return (
-    typeof entry.type === "string" &&
-    entry.type !== "function" &&
-    entry.type !== "tool" &&
-    entry.type !== "any" &&
-    entry.type !== "auto" &&
-    entry.type !== "allowed_tools" &&
-    families.has(familyOf(entry.type))
-  );
+  const chosenType = typeof entry.type === "string" ? entry.type : null;
+  const hosted =
+    chosenType !== null &&
+    chosenType !== "function" &&
+    chosenType !== "tool" &&
+    chosenType !== "any" &&
+    chosenType !== "auto" &&
+    chosenType !== "allowed_tools";
+  const chosenLabel = labelOf(entry);
+  return removed.some((tool) => {
+    const removedName = nameOf(tool);
+    if (chosenName !== null && removedName !== null) {
+      return chosenName === removedName;
+    }
+    if (!hosted) return false;
+    const removedType = typeOf(tool);
+    if (
+      removedType === null ||
+      familyOf(chosenType) !== familyOf(removedType)
+    ) {
+      return false;
+    }
+    const removedLabel = labelOf(tool);
+    return (
+      chosenLabel === null ||
+      removedLabel === null ||
+      chosenLabel === removedLabel
+    );
+  });
 };
 
 /**
@@ -134,28 +176,19 @@ const choiceAfterRemoval = (
   removed: ReadonlyArray<unknown>,
 ): unknown => {
   if (!isRecord(choice)) return choice;
-  const names = new Set(removed.flatMap((tool) => nameOf(tool) ?? []));
-  const families = new Set(
-    removed.flatMap((tool) => {
-      const type = typeOf(tool);
-      return type === null ? [] : [familyOf(type)];
-    }),
-  );
   if (choice.type === "allowed_tools") {
     // Responses: `tools` on the choice; Chat: nested under `allowed_tools`.
     const holder = isRecord(choice.allowed_tools)
       ? choice.allowed_tools
       : choice;
     const listed = Array.isArray(holder.tools) ? holder.tools : [];
-    const kept = listed.filter(
-      (entry) => !entryNamesRemoved(entry, names, families),
-    );
+    const kept = listed.filter((entry) => !entryNamesRemoved(entry, removed));
     if (kept.length === listed.length) return choice;
     if (kept.length === 0) return undefined;
     const next = { ...holder, tools: kept };
     return holder === choice ? next : { ...choice, allowed_tools: next };
   }
-  return entryNamesRemoved(choice, names, families) ? undefined : choice;
+  return entryNamesRemoved(choice, removed) ? undefined : choice;
 };
 
 export type TStripResult = {
@@ -181,6 +214,7 @@ export const stripToolKinds = (
   const removedTools: unknown[] = [];
   // Highest index first, so earlier removals never shift a later one.
   const removals = hits
+    .filter((hit) => fieldRemovalOf(hit) === null)
     .flatMap((hit) => {
       const removal = removalOf(hit);
       return removal === null ? [] : [{ hit, ...removal }];
@@ -198,6 +232,11 @@ export const stripToolKinds = (
   }
   for (const hit of hits) {
     if (isTopLevelOption(hit)) delete body[hit.path];
+    const field = fieldRemovalOf(hit);
+    if (field === null) continue;
+    const owner = walkTo(body, field.slice(0, -1));
+    const key = field[field.length - 1];
+    if (isRecord(owner) && typeof key === "string") delete owner[key];
   }
   for (const key of ["tools", "mcp_servers"] as const) {
     if (Array.isArray(body[key]) && body[key].length === 0) delete body[key];
@@ -216,12 +255,16 @@ export const stripToolKinds = (
 
 /**
  * Normalise `store` on a RAW request body (issue #1120, T14): a `store: true`
- * the hop may not honour is rewritten to `store: false`, never refused. Only
- * a literal `true` is touched; every other field, and a body without it, is
- * returned as is (same object), so a byte-verbatim route stays verbatim.
+ * the hop may not honour is never refused. A hop whose provider can store gets
+ * an explicit `store: false`; every other hop gets the field OMITTED
+ * (`omit: true`), so an OpenAI-compatible backend that rejects unknown fields
+ * is not newly sent `store`. Only a literal `true` is touched; every other
+ * field, and a body without it, is returned as is (same object), so a
+ * byte-verbatim route stays verbatim.
  */
 export const forceStoreOff = (
   rawBody: unknown,
+  options: { readonly omit: boolean } = { omit: false },
 ): { readonly body: unknown; readonly rewritten: boolean } => {
   if (
     rawBody === null ||
@@ -230,6 +273,10 @@ export const forceStoreOff = (
     (rawBody as { store?: unknown }).store !== true
   ) {
     return { body: rawBody, rewritten: false };
+  }
+  if (options.omit) {
+    const { store: _store, ...rest } = rawBody as Record<string, unknown>;
+    return { body: rest, rewritten: true };
   }
   return {
     body: { ...(rawBody as Record<string, unknown>), store: false },

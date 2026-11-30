@@ -230,7 +230,6 @@ export const RECORD_KIND_OF_TOOL_KIND: Readonly<
   web_fetch: "web_fetch",
   tool_search: null,
   vendor_mcp: null,
-  code_execution: "code_execution",
   image_generation: null,
   code_execution_container: "code_execution",
   container_ref: null,
