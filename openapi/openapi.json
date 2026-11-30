@@ -23523,8 +23523,7 @@
                     "maxLength": 120
                   },
                   "email": {
-                    "type": "string",
-                    "maxLength": 254
+                    "type": "string"
                   },
                   "team_size": {
                     "type": "string",
