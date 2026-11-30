@@ -4,13 +4,17 @@ import type {
   TChatCompletionResponse,
   TToolCall,
 } from "@openllmsh/sdk/protocol";
-import { isSearchRecord } from "@openllmsh/sdk/protocol";
 import { ensureCompactionSafeVisibleText } from "../../features/compaction/compaction-text";
 import { parseToolArguments } from "../../lib/canonical/message";
 import {
   anthropicStopReasonFrom,
   visibleAnswerAfterThought,
 } from "./anthropic-map";
+import type { TServerToolCounter } from "./provider-tool-blocks";
+import {
+  anthropicPairOfRecord,
+  serverToolCountersOf,
+} from "./provider-tool-blocks";
 import { plainTextFromReasoningItems } from "./reasoning-from-items";
 import {
   encodeNativeAssistantSignature,
@@ -91,28 +95,25 @@ export const toAnthropicMessagesResponse = (
   // an empty result list — honest: the search ran, its findings ride the
   // grounded answer text. Clients like Claude Code count these blocks (and
   // `usage.server_tool_use.web_search_requests`) for their "Did N searches".
-  const serverSearches = (choice?.message.provider_tool_calls ?? []).filter(
-    isSearchRecord,
-  );
-  for (const search of serverSearches) {
+  const serverToolCounts = new Map<TServerToolCounter, number>();
+  for (const record of choice?.message.provider_tool_calls ?? []) {
+    const pair = anthropicPairOfRecord(record);
+    if (pair === null) continue;
     content.push({
       type: "server_tool_use",
-      id: search.id,
-      name: "web_search",
-      input: { query: search.query },
+      id: pair.use.id,
+      name: pair.use.name,
+      input: pair.use.input,
     });
-    content.push({
-      type: "web_search_tool_result",
-      tool_use_id: search.id,
-      content: (search.kind === "x_search" ? [] : (search.results ?? [])).map(
-        (r) => ({
-          type: "web_search_result",
-          url: r.url,
-          title: r.title ?? r.url,
-        }),
-      ),
-    });
+    content.push(pair.result);
+    if (pair.counter !== null) {
+      serverToolCounts.set(
+        pair.counter,
+        (serverToolCounts.get(pair.counter) ?? 0) + 1,
+      );
+    }
   }
+  const serverToolUse = serverToolCountersOf(serverToolCounts);
   // A `thinking` block is emitted ONLY when it carries a replay-safe
   // `signature` (the Codex/Responses `encrypted_content` round-trip via
   // our `openllm-rs1:` codec). Anthropic hard-rejects a signature-less
@@ -212,9 +213,7 @@ export const toAnthropicMessagesResponse = (
     stop_sequence: null,
     usage: {
       ...usage,
-      ...(serverSearches.length > 0
-        ? { server_tool_use: { web_search_requests: serverSearches.length } }
-        : {}),
+      ...(serverToolUse !== null ? { server_tool_use: serverToolUse } : {}),
     },
   };
 };

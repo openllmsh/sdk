@@ -461,6 +461,7 @@ export type TAnthropicStopReason = S.Schema.Type<typeof AnthropicStopReason>;
  *  usage and the terminal `message_delta` usage so the two can't drift. */
 const AnthropicServerToolUseUsage = S.Struct({
   web_search_requests: S.optional(S.Number),
+  web_fetch_requests: S.optional(S.Number),
 });
 
 export const AnthropicUsage = S.Struct({
