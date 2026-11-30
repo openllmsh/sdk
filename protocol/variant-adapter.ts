@@ -194,3 +194,48 @@ export const mapAdapterConfig = (
   req.form === "runtime"
     ? { form: "runtime", config: transform(req.config) }
     : req;
+
+/**
+ * The caller function a served kind replaces. A provider-owned search and a
+ * caller function of the same name must stay mutually exclusive on one turn
+ * (exactly one owner).
+ */
+export const KIND_CLIENT_FUNCTION_NAMES: Readonly<
+  Partial<Record<TToolKind, string>>
+> = { web_search: "web_search" };
+
+/**
+ * The "always served" stub (step 3b-4): until the access and capability
+ * verdicts exist, every route that can serve `web_search` serves it, exactly
+ * as today. The real "a served kind removes the caller's same-named function"
+ * rule lands in step 4 (T6/T8) by passing the verdict's served kinds instead.
+ */
+export const ALWAYS_SERVED_KINDS: ReadonlyArray<TToolKind> = ["web_search"];
+
+/**
+ * Drop each caller function tool that a served kind replaces. Other caller
+ * tools, including ones whose names merely contain the word, pass unchanged.
+ * The ONE suppress function (it replaces the Codex and Muse helpers).
+ */
+export const suppressServedKindClientTools = <
+  T extends { readonly name: string },
+>(
+  tools: ReadonlyArray<T>,
+  served: ReadonlyArray<TToolKind>,
+): ReadonlyArray<T> => {
+  const dropped = new Set(
+    served.flatMap((kind) => {
+      const name = KIND_CLIENT_FUNCTION_NAMES[kind];
+      return name === undefined ? [] : [name];
+    }),
+  );
+  return tools.filter((tool) => !dropped.has(tool.name));
+};
+
+/** `suppressServedKindClientTools` under the always-served stub (step 3b-4). */
+export const suppressAlwaysServedClientTools = <
+  T extends { readonly name: string },
+>(
+  tools: ReadonlyArray<T>,
+): ReadonlyArray<T> =>
+  suppressServedKindClientTools(tools, ALWAYS_SERVED_KINDS);
