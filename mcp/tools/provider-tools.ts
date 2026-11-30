@@ -134,7 +134,12 @@ export const createProviderToolsUpstreams = (
   };
   const current = new Map<TProviderToolProvider, readonly TUpstreamTool[]>();
 
-  const listAll = async (): Promise<TProviderToolsListResponse | null> => {
+  type TListOutcome =
+    | { readonly kind: "ok"; readonly listing: TProviderToolsListResponse }
+    | { readonly kind: "transient" }
+    | { readonly kind: "refused" };
+
+  const listAll = async (): Promise<TListOutcome> => {
     try {
       const base = await options.base();
       const res = await doFetch(new URL("/v1/provider-tools/list", base), {
@@ -145,31 +150,44 @@ export const createProviderToolsUpstreams = (
           options.listTimeoutMs ?? PROVIDER_TOOLS_LIST_BUDGET_MS * 2,
         ),
       });
-      if (!res.ok) return null;
+      if (!res.ok) {
+        // 401/403/404 are the gateway's definitive "no": nothing is offered.
+        return res.status === 401 || res.status === 403 || res.status === 404
+          ? { kind: "refused" }
+          : { kind: "transient" };
+      }
       const json: unknown = await res.json();
       return isRecord(json) && Array.isArray(json.providers)
-        ? (json as TProviderToolsListResponse)
-        : null;
+        ? { kind: "ok", listing: json as TProviderToolsListResponse }
+        : { kind: "transient" };
     } catch {
-      return null;
+      return { kind: "transient" };
     }
   };
 
   const refresh = async (): Promise<boolean> => {
-    const listing = await listAll();
-    // A failed read keeps what is listed now: a flaky gateway never empties
-    // the tools out from under a running agent.
-    if (listing === null) return false;
+    const outcome = await listAll();
+    // A transient failure (network, 5xx) keeps what is listed now: a flaky
+    // gateway never empties the tools out from under a running agent.
+    if (outcome.kind === "transient") return false;
     let changed = false;
     for (const provider of PROVIDER_TOOL_PROVIDERS) {
-      const entry = listing.providers.find((p) => p.provider === provider);
-      if (entry === undefined || entry.status !== "ok") continue;
-      const tools = entry.tools
-        .map(listedTool)
-        .filter(
-          (t): t is TUpstreamTool =>
-            t !== undefined && !isProviderToolDenied(provider, t.name),
-        );
+      const entry =
+        outcome.kind === "ok"
+          ? outcome.listing.providers.find((p) => p.provider === provider)
+          : undefined;
+      // Refused, or absent from a successful listing (policy-filtered): the
+      // provider offers nothing. A present entry that is not ok keeps its tools.
+      if (entry !== undefined && entry.status !== "ok") continue;
+      const tools =
+        entry === undefined
+          ? []
+          : entry.tools
+              .map(listedTool)
+              .filter(
+                (t): t is TUpstreamTool =>
+                  t !== undefined && !isProviderToolDenied(provider, t.name),
+              );
       if (
         toolsSignature(tools) !== toolsSignature(current.get(provider) ?? [])
       ) {
