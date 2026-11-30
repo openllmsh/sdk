@@ -9,7 +9,12 @@ import {
   isolationFragmentOf,
   mapAdapterBody,
 } from "../../../protocol/variant-adapter";
-import { KIMI_SEARCH_MAX_ROUNDS, withKimiBuiltinSearch } from "./web-search";
+import {
+  KIMI_SEARCH_MAX_ROUNDS,
+  kimiBuiltinSearchCalls,
+  kimiSearchEchoMessages,
+  withKimiBuiltinSearch,
+} from "./web-search";
 
 export const kimiHandrolledAdapter: TVariantAdapter = {
   provider: "kimi_code",
@@ -30,6 +35,30 @@ export const kimiHandrolledAdapter: TVariantAdapter = {
       ? mapAdapterBody(req, withKimiBuiltinSearch)
       : req,
   maxRounds: KIMI_SEARCH_MAX_ROUNDS,
-  // Filled in by the record-producer move (step 3b-3).
-  records: () => [],
+  // The protocol echo: answer a round that paused on builtin `$web_search`
+  // calls by appending the assistant turn and each call's opaque arguments
+  // verbatim. Nothing is extracted, executed or synthesized here.
+  continue: (round) => {
+    if (round.request.form !== "body") return null;
+    const calls = kimiBuiltinSearchCalls(round.response);
+    if (calls === null) return null;
+    const body = round.request.body as Record<string, unknown>;
+    return {
+      form: "body",
+      body: {
+        ...body,
+        messages: [
+          ...((body.messages as unknown[] | undefined) ?? []),
+          ...kimiSearchEchoMessages(round.response, calls),
+        ],
+      },
+    };
+  },
+  // Each builtin `$web_search` call of a paused round is a search that ALREADY
+  // ran server-side; its query is opaque (Moonshot never exposes it).
+  records: (event) =>
+    (kimiBuiltinSearchCalls(event) ?? []).map((call) => ({
+      id: call.id,
+      query: "",
+    })),
 };
