@@ -209,6 +209,9 @@ export const predictedDroppedRecordKinds = (
 /** The response header naming the record kinds a client wire dropped. */
 export const DROPPED_TOOL_RECORD_HEADER = "x-openllm-dropped-tool-records";
 
+/** The response header naming the tool kinds the serving hop stripped. */
+export const STRIPPED_TOOLS_HEADER = "x-openllm-stripped-tools";
+
 /** The SSE comment frame left at the point a streaming encoder dropped a kind. */
 export const droppedToolRecordComment = (
   kind: TProviderToolRecordKind,

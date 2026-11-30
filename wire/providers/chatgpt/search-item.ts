@@ -67,7 +67,8 @@ export const serverSearchOfItem = (
   if (type === "code_interpreter_call") {
     const id = stringField(item, "id") ?? stringField(item, "call_id");
     const code = stringField(item, "code");
-    if (id === undefined || code === undefined || code === "") return null;
+    // An empty program is still a call that ran: it keeps its record.
+    if (id === undefined || code === undefined) return null;
     // Only the text logs: image outputs are provider-side files.
     const logs = (arrayField(item, "outputs") ?? []).flatMap(
       (output): string[] => {

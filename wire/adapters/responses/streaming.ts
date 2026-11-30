@@ -96,6 +96,9 @@ export const chunksToResponsesSseBytes = (
   const reader = chunks.getReader();
   let seq = 0;
   let createdEmitted = false;
+  // A turn whose only output was a record this wire drops still ran and
+  // completed: it is an empty COMPLETION, not an empty upstream.
+  let droppedRecord = false;
   let responseId = "resp_unknown";
   let createdAt = 0;
   let model = "";
@@ -145,7 +148,7 @@ export const chunksToResponsesSseBytes = (
             // `response.completed` that leaves Codex showing a blank turn.
             // (`response.created` is emitted first so the client sees a
             // well-formed stream even when zero chunks arrived.)
-            if (order.length === 0) {
+            if (order.length === 0 && !droppedRecord) {
               if (!createdEmitted) {
                 controller.enqueue(
                   ev("response.created", {
@@ -224,6 +227,7 @@ export const chunksToResponsesSseBytes = (
             if (item === null) {
               // The table drops this kind on Responses: say so where it
               // happened. Text and tool calls are never dropped.
+              droppedRecord = true;
               out.push(
                 enc.encode(droppedToolRecordComment(recordKindOf(record))),
               );
