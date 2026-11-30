@@ -1,10 +1,16 @@
 import type { TChatCompletionChunk } from "@openllmsh/sdk/protocol";
 import {
+  droppedToolRecordComment,
+  recordKindOf,
+} from "@openllmsh/sdk/protocol";
+import {
   APPLY_PATCH_FUNCTION_NAME,
   toApplyPatchCallItem,
 } from "../../lib/responses-apply-patch";
 import { responsesCallIdentity } from "../../lib/responses-namespace";
 import { upstreamErrorFrom } from "../../lib/streaming/upstream-error";
+import type { TWebSearchCallItem } from "./provider-tool-items";
+import { responsesItemOfRecord } from "./provider-tool-items";
 
 /**
  * Outbound adapter (streaming): canonical ChatCompletion chunks → OpenAI
@@ -51,7 +57,13 @@ type TFunctionItem = {
   /** Whether `output_item.added` has been sent (deferred until the name is known). */
   announced: boolean;
 };
-type TOutputItem = TMessageItem | TFunctionItem;
+/** A provider search: announced, run and done in one go the moment it lands. */
+type TSearchItem = {
+  readonly kind: "web_search_call";
+  readonly outputIndex: number;
+  readonly item: TWebSearchCallItem;
+};
+type TOutputItem = TMessageItem | TFunctionItem | TSearchItem;
 
 const functionCallJson = (it: TFunctionItem): Record<string, unknown> => ({
   type: "function_call",
@@ -63,18 +75,20 @@ const functionCallJson = (it: TFunctionItem): Record<string, unknown> => ({
 });
 
 const itemJson = (it: TOutputItem): unknown =>
-  it.kind === "message"
-    ? {
-        type: "message",
-        id: it.id,
-        status: "completed",
-        role: "assistant",
-        content: [{ type: "output_text", text: it.text, annotations: [] }],
-      }
-    : it.applyPatch
-      ? (toApplyPatchCallItem(it.id, it.callId, it.args) ??
-        functionCallJson(it))
-      : functionCallJson(it);
+  it.kind === "web_search_call"
+    ? it.item
+    : it.kind === "message"
+      ? {
+          type: "message",
+          id: it.id,
+          status: "completed",
+          role: "assistant",
+          content: [{ type: "output_text", text: it.text, annotations: [] }],
+        }
+      : it.applyPatch
+        ? (toApplyPatchCallItem(it.id, it.callId, it.args) ??
+          functionCallJson(it))
+        : functionCallJson(it);
 
 export const chunksToResponsesSseBytes = (
   chunks: ReadableStream<TChatCompletionChunk>,
@@ -155,6 +169,8 @@ export const chunksToResponsesSseBytes = (
               return;
             }
             for (const it of order) {
+              // A search item was announced and finished when it arrived.
+              if (it.kind === "web_search_call") continue;
               if (it.kind === "function_call" && !it.announced) {
                 tail.push(
                   ev("response.output_item.added", {
@@ -203,6 +219,40 @@ export const chunksToResponsesSseBytes = (
           }
 
           const delta = chunk.choices[0]?.delta;
+          for (const record of delta?.provider_tool_calls ?? []) {
+            const item = responsesItemOfRecord(record);
+            if (item === null) {
+              // The table drops this kind on Responses: say so where it
+              // happened. Text and tool calls are never dropped.
+              out.push(
+                enc.encode(droppedToolRecordComment(recordKindOf(record))),
+              );
+              continue;
+            }
+            const searchItem: TSearchItem = {
+              kind: "web_search_call",
+              outputIndex: nextOutputIndex++,
+              item,
+            };
+            order.push(searchItem);
+            const ref = {
+              item_id: item.id,
+              output_index: searchItem.outputIndex,
+            };
+            out.push(
+              ev("response.output_item.added", {
+                output_index: searchItem.outputIndex,
+                item: { type: item.type, id: item.id, status: "in_progress" },
+              }),
+              ev("response.web_search_call.in_progress", ref),
+              ev("response.web_search_call.searching", ref),
+              ev("response.web_search_call.completed", ref),
+              ev("response.output_item.done", {
+                output_index: searchItem.outputIndex,
+                item,
+              }),
+            );
+          }
           const content = delta?.content;
           if (typeof content === "string" && content.length > 0) {
             if (textItem === null) {

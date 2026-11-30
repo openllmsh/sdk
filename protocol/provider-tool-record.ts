@@ -150,6 +150,32 @@ export const recordEncodingOf = (
   return { action: "encode", as: entry === "encode" ? kind : entry.as };
 };
 
+/** The kinds `format` drops out of `records`, each once, in first-seen order. */
+export const droppedRecordKinds = (
+  format: TRecordFormat,
+  records: ReadonlyArray<TProviderToolRecord>,
+): ReadonlyArray<TProviderToolRecordKind> => {
+  const dropped: TProviderToolRecordKind[] = [];
+  for (const record of records) {
+    const kind = recordKindOf(record);
+    if (
+      recordEncodingOf(format, kind).action === "drop" &&
+      !dropped.includes(kind)
+    ) {
+      dropped.push(kind);
+    }
+  }
+  return dropped;
+};
+
+/** The response header naming the record kinds a client wire dropped. */
+export const DROPPED_TOOL_RECORD_HEADER = "x-openllm-dropped-tool-records";
+
+/** The SSE comment frame left at the point a streaming encoder dropped a kind. */
+export const droppedToolRecordComment = (
+  kind: TProviderToolRecordKind,
+): string => `: openllm-dropped-tool-record ${kind}\n\n`;
+
 /**
  * The record kind a tool kind's runs report, or null when its runs carry no
  * record (request-side modifiers like `container_ref`, and kinds whose result
