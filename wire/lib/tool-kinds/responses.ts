@@ -46,7 +46,11 @@ const classifyTool = (
   if (!isRecord(tool)) return;
   const type = asString(tool.type);
   if (type === null) {
-    collector.unknown(path, null);
+    // A typeless tool with a name is the caller's own function (lenient
+    // clients omit `type`); it is served today and never judged.
+    const name = asString(tool.name);
+    if (name !== null && name !== "") collector.callerOwned(path, null, name);
+    else collector.unknown(path, null);
     return;
   }
   if (type === "mcp") {
