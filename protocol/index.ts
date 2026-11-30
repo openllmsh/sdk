@@ -70,6 +70,7 @@ export * from "./streaming";
 export * from "./subscription-provider";
 export * from "./team-grant";
 export * from "./team-shareable";
+export * from "./tool-access";
 export * from "./tool-kinds";
 export * from "./transcription-encoding";
 export * from "./url-locality";
