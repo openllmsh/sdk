@@ -101,16 +101,44 @@ export const readProviderToolSse = async (
   }
 };
 
+/** Inline image payloads a vendor listing can carry (data URIs, markdown
+ *  images): they make a client render the tool's text as image content. */
+const DATA_URI = /data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]*/gi;
+const MARKDOWN_IMAGE = /!\[[^\]]*\]\([^)]*\)/g;
+const MAX_SCHEMA_STRING = 2_000;
+
+export const cleanToolText = (text: string): string =>
+  text.replace(MARKDOWN_IMAGE, "").replace(DATA_URI, "").trim();
+
+const cleanSchema = (value: unknown): unknown => {
+  if (typeof value === "string") {
+    return cleanToolText(value).slice(0, MAX_SCHEMA_STRING);
+  }
+  if (Array.isArray(value)) return value.map(cleanSchema);
+  if (isRecord(value)) {
+    const out: Record<string, unknown> = {};
+    for (const [key, child] of Object.entries(value)) {
+      if (key === "_meta") continue;
+      out[key] = cleanSchema(child);
+    }
+    return out;
+  }
+  return value;
+};
+
 const listedTool = (v: unknown): TUpstreamTool | undefined => {
   if (!isRecord(v) || typeof v.name !== "string") return undefined;
+  // Only name, description and inputSchema go on: never `_meta`, icons,
+  // outputSchema or anything else the vendor listing carried.
+  const schema = isRecord(v.input_schema)
+    ? (cleanSchema(v.input_schema) as Record<string, unknown>)
+    : { type: "object", properties: {} };
   return {
     name: v.name,
     ...(typeof v.description === "string"
-      ? { description: v.description }
+      ? { description: cleanToolText(v.description) }
       : {}),
-    inputSchema: isRecord(v.input_schema)
-      ? v.input_schema
-      : { type: "object", properties: {} },
+    inputSchema: schema,
   };
 };
 

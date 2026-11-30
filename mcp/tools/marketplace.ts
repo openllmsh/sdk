@@ -412,6 +412,9 @@ export const connectUpstreams = async (
 
 export type TUpstreamToolEntry = {
   readonly name: string;
+  /** The un-rewritten `<id>__<vendor tool>` name, when it differs from `name`
+   *  (vendor names with dots etc.): still accepted by the lookup call. */
+  readonly canonicalName?: string;
   readonly upstream: TUpstream;
   readonly tool: TUpstreamTool;
 };
@@ -427,6 +430,37 @@ export type TUpstreamToolEntriesOptions = {
  * Deduped `<id>__<tool>` entries across marketplace upstreams. Shared by the
  * MCP server registration path and the browser chat function-tool surface.
  */
+const MCP_NAME_MAX = 64;
+
+/** Short deterministic hash (FNV-1a, 6 hex) to keep rewritten names apart. */
+const shortHash = (text: string): string => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, "0").slice(0, 6);
+};
+
+/**
+ * A name every MCP client accepts (`^[a-zA-Z0-9_-]{1,64}$`): other characters
+ * (a connector's dots) become `_`. When that changed the name and the result
+ * collides or is too long, a hash of the canonical name is appended.
+ */
+export const mcpSafeToolName = (
+  canonical: string,
+  taken: ReadonlySet<string>,
+): string => {
+  const valid = /^[a-zA-Z0-9_-]{1,64}$/.test(canonical);
+  if (valid) return canonical;
+  const rewritten = canonical.replace(/[^a-zA-Z0-9_-]/g, "_");
+  if (rewritten.length <= MCP_NAME_MAX && !taken.has(rewritten)) {
+    return rewritten;
+  }
+  const suffix = `_${shortHash(canonical)}`;
+  return `${rewritten.slice(0, MCP_NAME_MAX - suffix.length)}${suffix}`;
+};
+
 export const upstreamToolEntries = (
   upstreams: readonly TUpstream[],
   options: TUpstreamToolEntriesOptions = {},
@@ -435,14 +469,20 @@ export const upstreamToolEntries = (
   const out: TUpstreamToolEntry[] = [];
   for (const upstream of upstreams) {
     for (const tool of upstream.tools) {
-      const name = upstreamToolName(upstream.id, tool.name);
+      const canonical = upstreamToolName(upstream.id, tool.name);
+      const name = mcpSafeToolName(canonical, registered);
       if (options.nameGuard !== undefined && !options.nameGuard(name)) continue;
       if (registered.has(name)) {
         options.onDuplicate?.(name);
         continue;
       }
       registered.add(name);
-      out.push({ name, upstream, tool });
+      out.push({
+        name,
+        ...(name === canonical ? {} : { canonicalName: canonical }),
+        upstream,
+        tool,
+      });
     }
   }
   return out;

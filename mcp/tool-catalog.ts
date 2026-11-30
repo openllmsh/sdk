@@ -73,6 +73,8 @@ export type TCatalogTool<TResult> = TLookupEntry & {
   readonly annotations?: TToolAnnotations;
   /** Sent on every request; otherwise found on demand. */
   readonly listed: boolean;
+  /** Other names the lookup call accepts for this tool (the vendor's own). */
+  readonly aliases?: ReadonlyArray<string>;
   readonly run: (args: Record<string, unknown>) => Promise<TResult>;
 };
 
@@ -113,6 +115,14 @@ export const createToolCatalog = <TResult>(
   const deferred = new Map<string, TCatalogTool<TResult>>();
   /** Listed tools whose text was cut: their full schema is one find away. */
   const shortened = new Map<string, TLookupEntry>();
+  /** Alias (a vendor's canonical name) → the tool's callable name. */
+  const aliasOf = new Map<string, string>();
+  const resolve = (name: string): string => aliasOf.get(name) ?? name;
+  /** Everything the lookup call may run: deferred, shortened or aliased. */
+  const lookupCallable = (name: string): boolean => {
+    const n = resolve(name);
+    return deferred.has(n) || shortened.has(n) || listed.has(n);
+  };
 
   const add = (
     more: ReadonlyArray<TCatalogTool<TResult>>,
@@ -120,6 +130,7 @@ export const createToolCatalog = <TResult>(
     const added: TListedTool[] = [];
     for (const tool of more) {
       if (listed.has(tool.name) || deferred.has(tool.name)) continue;
+      for (const alias of tool.aliases ?? []) aliasOf.set(alias, tool.name);
       if (!tool.listed) {
         deferred.set(tool.name, tool);
         continue;
@@ -160,6 +171,9 @@ export const createToolCatalog = <TResult>(
       sent.delete(name);
       deferred.delete(name);
       shortened.delete(name);
+      for (const [alias, target] of aliasOf) {
+        if (target === name) aliasOf.delete(alias);
+      }
     }
   };
 
@@ -180,16 +194,17 @@ export const createToolCatalog = <TResult>(
           text(
             findLookupEntries(
               [...deferred.values(), ...shortened.values()],
-              typeof args.query === "string" ? args.query : "",
+              typeof args.query === "string" ? resolve(args.query.trim()) : "",
             ),
             false,
           ),
         );
       }
       if (name === OPENLLM_API_CALL_TOOL) {
-        const call = parseLookupCall(args, (n) => deferred.has(n));
+        const call = parseLookupCall(args, lookupCallable);
         if ("error" in call) return Promise.resolve(text(call.error, true));
-        const tool = deferred.get(call.name);
+        const target = resolve(call.name);
+        const tool = deferred.get(target) ?? listed.get(target);
         return tool === undefined
           ? Promise.resolve(text(`Unknown tool: ${call.name}`, true))
           : tool.run(call.arguments);
@@ -219,8 +234,9 @@ export const upstreamCatalogTools = <TResult>(
   options: TUpstreamToolEntriesOptions = {},
 ): ReadonlyArray<TCatalogTool<TResult>> =>
   upstreamToolEntries(upstreams, options).map(
-    ({ name, upstream, tool }): TCatalogTool<TResult> => ({
+    ({ name, canonicalName, upstream, tool }): TCatalogTool<TResult> => ({
       name,
+      ...(canonicalName === undefined ? {} : { aliases: [canonicalName] }),
       description: tool.description ?? `${upstream.id}: ${tool.name}`,
       inputSchema: tool.inputSchema,
       ...(tool.annotations === undefined
