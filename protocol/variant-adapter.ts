@@ -14,6 +14,7 @@
 
 import type { TServerSearchCall } from "./chat";
 import type { TBridgeVariant } from "./execution-selection";
+import type { TProviderToolRecordKind } from "./provider-tool-record";
 import type {
   TProviderToolCallResult,
   TProviderToolDescriptor,
@@ -61,12 +62,6 @@ export type TAdapterRequest =
       readonly config: Readonly<Record<string, unknown>>;
     };
 
-/**
- * What an adapter reports back. Today's carrier is the canonical
- * `ServerSearchCall`; the kind-keyed record type arrives in step 5a.
- */
-export type TProviderToolRecord = TServerSearchCall;
-
 /** A vendor approval answer (Muse: an approve-once `choiceId`). */
 export type TApprovalChoice = { readonly choiceId: string };
 
@@ -107,7 +102,7 @@ export type TVariantAdapter = {
   readonly kinds: TVariantToolKinds;
   /** Kinds `records` can emit, served or not (Muse and Codex emit search
    *  records whenever one arrives). `kinds` must be a subset. */
-  readonly recordKinds: ReadonlyArray<TToolKind>;
+  readonly recordKinds: ReadonlyArray<TProviderToolRecordKind>;
   /** The vendor account switches that follow scope (data). */
   readonly isolation: ReadonlyArray<TIsolateSwitch>;
   /** The adapter request with account features on only when `scopes` include
@@ -120,7 +115,7 @@ export type TVariantAdapter = {
     served: ReadonlyArray<TToolKind>,
   ): TAdapterRequest;
   /** Provider tool records found in one vendor event / item / reply. */
-  records(event: unknown): ReadonlyArray<TProviderToolRecord>;
+  records(event: unknown): ReadonlyArray<TServerSearchCall>;
   /** Vendors that ask before running a tool: the vendor's own choice, or null.
    *  Approval of the caller's own tools stays independent of served kinds. */
   approve?(
