@@ -1,0 +1,117 @@
+import type { TToolKindCollector } from "./collector";
+import {
+  asArray,
+  asString,
+  createToolKindCollector,
+  isRecord,
+  nonEmptyString,
+} from "./collector";
+import type { TToolKindDecoding } from "./types";
+
+/**
+ * OpenAI Responses raw body → tool kinds.
+ *
+ * Looks past the `type`: `mcp` is a connector with a `connector_id` and
+ * `vendor_mcp` with a `server_url`; `code_interpreter` always creates a
+ * container; `file_search` reads the account's vector stores. Replayed output
+ * items (`*_call`) are ignored. `store: true` is NOT a kind: it is reported as
+ * `wantsStore` and never sets `needsAccount`.
+ */
+
+const scanCodeInterpreter = (
+  tool: Readonly<Record<string, unknown>>,
+  path: string,
+  collector: TToolKindCollector,
+): void => {
+  collector.hit("code_execution_container", path, "code_interpreter");
+  const { container } = tool;
+  if (nonEmptyString(container) && container !== "auto") {
+    collector.hit("container_ref", `${path}.container`, "code_interpreter");
+    return;
+  }
+  if (!isRecord(container)) return;
+  if (nonEmptyString(container.id)) {
+    collector.hit("container_ref", `${path}.container.id`, "code_interpreter");
+  }
+  if (asArray(container.file_ids).length > 0) {
+    collector.hit("file_ref", `${path}.container.file_ids`, "code_interpreter");
+  }
+};
+
+const classifyTool = (
+  tool: unknown,
+  path: string,
+  collector: TToolKindCollector,
+): void => {
+  if (!isRecord(tool)) return;
+  const type = asString(tool.type);
+  if (type === null) {
+    collector.unknown(path, null);
+    return;
+  }
+  if (type === "mcp") {
+    if (nonEmptyString(tool.connector_id))
+      collector.hit("connector", path, type);
+    else if (nonEmptyString(tool.server_url)) {
+      collector.hit("vendor_mcp", path, type);
+    } else collector.unknown(path, type);
+    return;
+  }
+  if (type === "code_interpreter") {
+    scanCodeInterpreter(tool, path, collector);
+    return;
+  }
+  collector.classifyTyped("responses", tool, path, type);
+};
+
+const scanInputItem = (
+  item: unknown,
+  path: string,
+  collector: TToolKindCollector,
+): void => {
+  if (!isRecord(item)) return;
+  if (item.type === "additional_tools") {
+    asArray(item.tools).forEach((tool, index) => {
+      classifyTool(tool, `${path}.tools[${index}]`, collector);
+    });
+    return;
+  }
+  asArray(item.content).forEach((part, index) => {
+    if (!isRecord(part)) return;
+    if (
+      (part.type === "input_file" || part.type === "input_image") &&
+      nonEmptyString(part.file_id)
+    ) {
+      collector.hit(
+        "file_ref",
+        `${path}.content[${index}]`,
+        asString(part.type),
+      );
+    }
+  });
+};
+
+export const decodeResponsesToolKinds = (
+  rawBody: unknown,
+): TToolKindDecoding => {
+  const collector = createToolKindCollector();
+  if (!isRecord(rawBody)) return collector.finish(false);
+
+  asArray(rawBody.tools).forEach((tool, index) => {
+    classifyTool(tool, `tools[${index}]`, collector);
+  });
+  if (nonEmptyString(rawBody.previous_response_id)) {
+    collector.hit("stored_state", "previous_response_id", null);
+  }
+  const { conversation } = rawBody;
+  if (
+    nonEmptyString(conversation) ||
+    (isRecord(conversation) && nonEmptyString(conversation.id))
+  ) {
+    collector.hit("stored_state", "conversation", null);
+  }
+  asArray(rawBody.input).forEach((item, index) => {
+    scanInputItem(item, `input[${index}]`, collector);
+  });
+  return collector.finish(rawBody.store === true);
+};
