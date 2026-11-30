@@ -97,8 +97,7 @@ export type TVariantAdapter = {
   /** `<provider>:<variant>`, the name the registry uses. */
   readonly id: TVariantAdapterId;
   /** Byte-verbatim (Claude handrolled): no `enable`, records come from the
-   *  shared decode. Exempt from the `enable` and `records` static checks until
-   *  step 5e. */
+   *  shared Anthropic decode. Exempt from the `enable` static check only. */
   readonly passthrough?: true;
   /** Data: which kinds this variant serves, plus bundles. */
   readonly kinds: TVariantToolKinds;

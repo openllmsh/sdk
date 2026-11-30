@@ -7,6 +7,7 @@ import type {
   TToolCall,
   TUsage,
 } from "@openllmsh/sdk/protocol";
+import { serverToolRecordsOfContent } from "./server-tool-records";
 import type { TAnthropicWireOptions } from "./streaming";
 
 const finishReasonFor = (
@@ -132,6 +133,7 @@ export const fromAnthropicResponse = (
   const text = blocksToText(resp.content);
   const reasoning = blocksToReasoning(resp.content);
   const toolCalls = blocksToToolCalls(resp.content, options);
+  const providerToolCalls = serverToolRecordsOfContent(resp.content);
   const created = Math.floor(Date.now() / 1000);
   return {
     id: resp.id,
@@ -146,6 +148,9 @@ export const fromAnthropicResponse = (
           content: text,
           ...(reasoning.length > 0 ? { reasoning_content: reasoning } : {}),
           ...(toolCalls.length > 0 ? { tool_calls: toolCalls } : {}),
+          ...(providerToolCalls.length > 0
+            ? { provider_tool_calls: [...providerToolCalls] }
+            : {}),
         },
         finish_reason: finishReasonFor(resp.stop_reason),
       },
