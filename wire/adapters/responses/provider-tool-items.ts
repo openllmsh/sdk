@@ -40,7 +40,8 @@ export const responsesItemOfRecord = (
   ) {
     return null;
   }
-  const sources = record.kind === "x_search" ? [] : (record.results ?? []);
+  // Only a web search reports source links and fan-out queries.
+  const sources = "results" in record ? (record.results ?? []) : [];
   return {
     type: "web_search_call",
     id: record.id,
@@ -48,7 +49,7 @@ export const responsesItemOfRecord = (
     action: {
       type: "search",
       query: record.query,
-      ...(record.kind !== "x_search" && record.queries !== undefined
+      ...("queries" in record && record.queries !== undefined
         ? { queries: [...record.queries] }
         : {}),
       ...(sources.length > 0

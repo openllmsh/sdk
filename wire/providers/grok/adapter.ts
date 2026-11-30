@@ -8,6 +8,7 @@ import {
   isolationFragmentOf,
   kindsWithBrings,
   mapAdapterBody,
+  recordKindsOfKinds,
 } from "../../../protocol/variant-adapter";
 import { serverSearchRecordsOfItem } from "../chatgpt/search-item";
 import { withHostedToolDescriptors } from "../hosted-tool-descriptors";
@@ -19,7 +20,7 @@ export const grokHandrolledAdapter: TVariantAdapter = {
   variant: "handrolled",
   id: "grok:handrolled",
   kinds: GROK_KINDS,
-  recordKinds: ["web_search", "x_search", "code_execution"],
+  recordKinds: recordKindsOfKinds(GROK_KINDS),
   isolation: [],
   isolate: (scopes) => isolationFragmentOf("body", [], scopes),
   enable: (req, served) => {

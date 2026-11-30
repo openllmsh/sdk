@@ -48,13 +48,12 @@ const searchPair = (
   result: {
     type: "web_search_tool_result",
     tool_use_id: record.id,
-    content: (record.kind === "x_search" ? [] : (record.results ?? [])).map(
-      (r) => ({
-        type: "web_search_result",
-        url: r.url,
-        title: r.title ?? r.url,
-      }),
-    ),
+    // Only a web search reports source links; other search records have none.
+    content: ("results" in record ? (record.results ?? []) : []).map((r) => ({
+      type: "web_search_result",
+      url: r.url,
+      title: r.title ?? r.url,
+    })),
   },
   counter: "web_search_requests",
 });
@@ -120,7 +119,7 @@ export const anthropicPairOfRecord = (
       return record.kind === "web_fetch" ? fetchPair(record) : null;
     case "code_execution":
       return record.kind === "code_execution" ? codePair(record) : null;
-    case "x_search":
+    default:
       return null;
   }
 };

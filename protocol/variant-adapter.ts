@@ -17,6 +17,7 @@ import type {
   TProviderToolRecord,
   TProviderToolRecordKind,
 } from "./provider-tool-record";
+import { recordKindOfToolKind } from "./provider-tool-record";
 import type {
   TProviderToolCallResult,
   TProviderToolDescriptor,
@@ -271,6 +272,21 @@ export const suppressAlwaysServedClientTools = <
   tools: ReadonlyArray<T>,
 ): ReadonlyArray<T> =>
   suppressServedKindClientTools(tools, ALWAYS_SERVED_KINDS);
+
+/**
+ * The record kinds the runs of `kinds` (and of what they bring) report,
+ * derived from the catalog (`RECORD_KIND_OF_TOOL_KIND`), never spelled again:
+ * a request-side modifier reports none.
+ */
+export const recordKindsOfKinds = (
+  kinds: TVariantToolKinds,
+): ReadonlyArray<TProviderToolRecordKind> => [
+  ...new Set(
+    kindsWithBrings(kinds, Object.keys(kinds) as TToolKind[]).flatMap(
+      (kind) => recordKindOfToolKind(kind) ?? [],
+    ),
+  ),
+];
 
 /**
  * `served` plus every kind each one brings (a bundle, D8), in order, without
