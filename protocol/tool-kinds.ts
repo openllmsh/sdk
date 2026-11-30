@@ -54,7 +54,7 @@ export const TOOL_KINDS = {
     families: { anthropic: ["web_search"], responses: ["web_search"] },
     why: "Searches run inside the request and keep nothing in the account. Chat Completions declares it with `web_search_options`, not a typed tool, so the Chat decoder reads that field.",
     evidence:
-      "https://docs.anthropic.com/en/docs/agents-and-tools/tool-use/web-search-tool; https://platform.openai.com/docs/guides/tools-web-search; packages/cli/daemon/src/walker.ts (declaresAnthropicServerSearchTool)",
+      "https://docs.anthropic.com/en/docs/agents-and-tools/tool-use/web-search-tool; https://platform.openai.com/docs/guides/tools-web-search; packages/sdk/wire/lib/tool-kinds/decode.ts (decodeToolKinds)",
   },
   x_search: {
     scope: "public",
