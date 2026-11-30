@@ -164,14 +164,15 @@ export const isolationFragmentOf = (
 export const noKindsAdapter = (
   provider: TSubscriptionProviderSlug,
   variant: TAdapterVariant,
+  isolation: ReadonlyArray<TIsolateSwitch> = [],
 ): TVariantAdapter => ({
   provider,
   variant,
   id: variantAdapterIdOf(provider, variant),
   kinds: {},
   recordKinds: [],
-  isolation: [],
-  isolate: (scopes) => isolationFragmentOf("runtime", [], scopes),
+  isolation,
+  isolate: (scopes) => isolationFragmentOf("runtime", isolation, scopes),
   enable: (req) => req,
   records: () => [],
 });
