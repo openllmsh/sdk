@@ -168,6 +168,44 @@ export const droppedRecordKinds = (
   return dropped;
 };
 
+/**
+ * The record formats of the client surfaces (`/v1/messages`, `/v1/responses`,
+ * `/v1/chat/completions`). A `chat_completions` caller that speaks the
+ * Anthropic wire (`clientWire`) is `anthropic`.
+ */
+export const recordFormatOfSurface = (
+  surface: "chat_completions" | "messages" | "responses",
+): TRecordFormat =>
+  surface === "messages"
+    ? "anthropic"
+    : surface === "responses"
+      ? "responses"
+      : "chat";
+
+/**
+ * The kinds a STREAM may drop, predicted before the first byte (a header
+ * cannot follow the body): the record kinds of the tool kinds the request
+ * declared plus the ones the route bundles. A prediction, not a promise: the
+ * stream may never emit such a record, and the SSE comment marks each real drop.
+ */
+export const predictedDroppedRecordKinds = (
+  format: TRecordFormat,
+  toolKinds: ReadonlyArray<TToolKind>,
+): ReadonlyArray<TProviderToolRecordKind> => {
+  const predicted: TProviderToolRecordKind[] = [];
+  for (const toolKind of toolKinds) {
+    const kind = RECORD_KIND_OF_TOOL_KIND[toolKind];
+    if (
+      kind !== null &&
+      recordEncodingOf(format, kind).action === "drop" &&
+      !predicted.includes(kind)
+    ) {
+      predicted.push(kind);
+    }
+  }
+  return predicted;
+};
+
 /** The response header naming the record kinds a client wire dropped. */
 export const DROPPED_TOOL_RECORD_HEADER = "x-openllm-dropped-tool-records";
 
