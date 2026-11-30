@@ -8,6 +8,7 @@ import {
   isolationFragmentOf,
   mapAdapterBody,
 } from "../../../protocol/variant-adapter";
+import { serverSearchRecordsOfItem } from "./search-item";
 import { withChatGptNativeSearch } from "./web-search";
 
 export const chatgptHandrolledAdapter: TVariantAdapter = {
@@ -27,6 +28,5 @@ export const chatgptHandrolledAdapter: TVariantAdapter = {
     served.includes("web_search")
       ? mapAdapterBody(req, withChatGptNativeSearch)
       : req,
-  // Filled in by the record-producer move (step 3b-3).
-  records: () => [],
+  records: serverSearchRecordsOfItem,
 };

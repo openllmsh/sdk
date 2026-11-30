@@ -7,6 +7,7 @@ import {
   isolationFragmentOf,
   mapAdapterBody,
 } from "../../../protocol/variant-adapter";
+import { serverSearchRecordsOfItem } from "../chatgpt/search-item";
 import { withGrokNativeSearch } from "./web-search";
 
 export const grokHandrolledAdapter: TVariantAdapter = {
@@ -28,6 +29,6 @@ export const grokHandrolledAdapter: TVariantAdapter = {
     served.includes("web_search")
       ? mapAdapterBody(req, withGrokNativeSearch)
       : req,
-  // Filled in by the record-producer move (step 3b-3).
-  records: () => [],
+  // Grok speaks the Responses wire: same search items as ChatGPT, plus x_*.
+  records: serverSearchRecordsOfItem,
 };
