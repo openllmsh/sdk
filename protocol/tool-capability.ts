@@ -62,7 +62,10 @@ export const toolCapabilityOf = (
   const ignored: TToolHitKind[] = [];
   const unsupported: TToolHitKind[] = [];
   for (const kind of unique(kinds)) {
-    if (isOverrideStrippedKind(kind)) ignored.push(kind);
+    // An unknown tool type is outside the catalog: capability never strips or
+    // declines it (access still fails it closed); it is served unchanged.
+    if (kind === "unknown") served.push(kind);
+    else if (isOverrideStrippedKind(kind)) ignored.push(kind);
     else if (source.passthrough === true) served.push(kind);
     else if (servesToolKind(source.kinds, kind, wire)) served.push(kind);
     else unsupported.push(kind);
