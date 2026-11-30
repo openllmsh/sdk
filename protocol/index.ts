@@ -44,6 +44,7 @@ export * from "./model-match";
 export * from "./model-settings";
 export * from "./models";
 export * from "./mux";
+export * from "./permission-claim";
 export * from "./plan-surface";
 export * from "./provider-models";
 export * from "./provider-status";
