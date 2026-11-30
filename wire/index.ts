@@ -41,4 +41,5 @@ export * from "./lib/streaming/strip-tool-calls";
 export * from "./lib/streaming/upstream-error";
 export * from "./lib/strip-subagent-isolation";
 export * from "./lib/thinking-signature";
+export * from "./lib/tool-kinds";
 export * from "./lib/usage-observer";
