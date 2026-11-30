@@ -174,3 +174,26 @@ export const stripToolKinds = (
   const stripped = [...new Set(hits.map((hit) => hit.kind))];
   return { body, stripped };
 };
+
+/**
+ * Normalise `store` on a RAW request body (issue #1120, T14): a `store: true`
+ * the hop may not honour is rewritten to `store: false`, never refused. Only
+ * a literal `true` is touched; every other field, and a body without it, is
+ * returned as is (same object), so a byte-verbatim route stays verbatim.
+ */
+export const forceStoreOff = (
+  rawBody: unknown,
+): { readonly body: unknown; readonly rewritten: boolean } => {
+  if (
+    rawBody === null ||
+    typeof rawBody !== "object" ||
+    Array.isArray(rawBody) ||
+    (rawBody as { store?: unknown }).store !== true
+  ) {
+    return { body: rawBody, rewritten: false };
+  }
+  return {
+    body: { ...(rawBody as Record<string, unknown>), store: false },
+    rewritten: true,
+  };
+};

@@ -108,6 +108,10 @@ export type TVariantAdapter = {
   /** Kinds `records` can emit, served or not (Muse and Codex emit search
    *  records whenever one arrives). `kinds` must be a subset. */
   readonly recordKinds: ReadonlyArray<TToolKind>;
+  /** True when the runtime applies `isolation` per request scope, so a stored
+   *  thread must not cross scopes (it joins the session and context keys).
+   *  The Claude bridges always run sealed whatever the scope and omit it. */
+  readonly followsScope?: true;
   /** The vendor account switches that follow scope (data). */
   readonly isolation: ReadonlyArray<TIsolateSwitch>;
   /** The adapter request with account features on only when `scopes` include
@@ -219,6 +223,44 @@ export const mapAdapterBody = (
   transform: (body: unknown) => unknown,
 ): TAdapterRequest =>
   req.form === "body" ? { form: "body", body: transform(req.body) } : req;
+
+/**
+ * The scopes a request without a verified account claim has: public only. A
+ * missing scope set (team hop, key without the permission, no claim) is this
+ * one, never `account`.
+ */
+export const PUBLIC_TOOL_SCOPES: ReadonlySet<TToolScope> = new Set<TToolScope>([
+  "public",
+]);
+
+/**
+ * The adapter's request with its account features isolated for `scopes`, then
+ * `enable`d for `served`: `isolate` always runs BEFORE `enable`, so a vendor
+ * switch `enable` writes can never be undone by, or skip, the isolation. The
+ * shared pipeline calls this for every adapter; `base` is the request the
+ * adapter starts from (its own explicit defaults).
+ */
+export const isolateThenEnable = (
+  adapter: Pick<TVariantAdapter, "isolate" | "enable">,
+  base: TAdapterRequest,
+  scopes: ReadonlySet<TToolScope>,
+  served: ReadonlyArray<TToolKind>,
+): TAdapterRequest => {
+  const isolated = adapter.isolate(scopes);
+  const merged: TAdapterRequest =
+    base.form === "runtime" && isolated.form === "runtime"
+      ? { form: "runtime", config: { ...base.config, ...isolated.config } }
+      : base.form === "body" && isolated.form === "body"
+        ? {
+            form: "body",
+            body: {
+              ...(base.body as Record<string, unknown>),
+              ...(isolated.body as Record<string, unknown>),
+            },
+          }
+        : base;
+  return adapter.enable(merged, served);
+};
 
 /** Map a runtime-form request; a body-form request passes through untouched. */
 export const mapAdapterConfig = (
