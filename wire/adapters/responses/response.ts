@@ -13,6 +13,7 @@ import {
   reasoningItemsFromUnknown,
   reasoningItemToResponsesInput,
 } from "../messages/reasoning-signature";
+import { responsesItemOfRecord } from "./provider-tool-items";
 
 /**
  * Outbound adapter (non-streaming): canonical ChatCompletion response →
@@ -38,6 +39,14 @@ export const toResponsesResponse = (
         id: item.id ?? (r.id.length > 0 ? r.id : `rs_${crypto.randomUUID()}`),
       });
     }
+  }
+
+  // Provider-executed tool runs the table encodes (hosted searches) precede
+  // the message that cites them; a dropped kind adds nothing here and is
+  // reported by the caller (`droppedRecordKinds`).
+  for (const record of msg?.provider_tool_calls ?? []) {
+    const item = responsesItemOfRecord(record);
+    if (item !== null) output.push(item);
   }
 
   const text = msg != null ? extractMessageText(msg.content) : "";

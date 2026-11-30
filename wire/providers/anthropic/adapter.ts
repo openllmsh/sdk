@@ -1,10 +1,11 @@
 /**
  * The Claude handrolled variant adapter (issue #1120 §3): identity. A Claude
  * Code originator stays byte-verbatim, so `enable` never edits the body and
- * records come from the shared Anthropic decode (step 5e).
+ * records come from the shared Anthropic decode (`./server-tool-records`).
  */
 import type { TVariantAdapter } from "../../../protocol/variant-adapter";
 import { isolationFragmentOf } from "../../../protocol/variant-adapter";
+import { serverToolRecordsOfContent } from "./server-tool-records";
 
 export const claudeHandrolledAdapter: TVariantAdapter = {
   provider: "claude_code",
@@ -52,9 +53,15 @@ export const claudeHandrolledAdapter: TVariantAdapter = {
         "live check 2026-11-30: code_execution_20250825 ran bash_code_execution (issue #1120 §7)",
     },
   },
-  recordKinds: [],
+  recordKinds: ["web_search", "web_fetch", "code_execution"],
   isolation: [],
   isolate: (scopes) => isolationFragmentOf("body", [], scopes),
   enable: (req) => req,
-  records: () => [],
+  // A reply's content blocks: each `server_tool_use` paired with its result.
+  records: (event) =>
+    serverToolRecordsOfContent(
+      event !== null && typeof event === "object" && "content" in event
+        ? event.content
+        : undefined,
+    ),
 };

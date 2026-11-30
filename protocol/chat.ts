@@ -1,4 +1,5 @@
 import { Schema as S } from "effect";
+import { ProviderToolRecord } from "./provider-tool-record";
 
 /**
  * OpenAI-compatible reasoning effort. Shared by chat `reasoning_effort`
@@ -100,30 +101,6 @@ const UserMessage = S.Struct({
 });
 
 /**
- * One PROVIDER-executed (hosted/server-side) web search that ran inside the
- * upstream turn — e.g. Codex hosted `web_search` on a chatgpt native hop.
- * Canonical and wire-neutral: client wires re-encode it (Anthropic →
- * `server_tool_use` + `web_search_tool_result` blocks and
- * `usage.server_tool_use.web_search_requests`). The gateway never executes
- * anything to produce one of these — it only REPORTS what the provider did;
- * result contents stay provider-internal (only the queries are visible).
- */
-export const ServerSearchCall = S.Struct({
-  /** Provider item id (e.g. Codex `ws_…`) — becomes the block id. */
-  id: S.String,
-  /** The primary query the provider searched. */
-  query: S.String,
-  /** Fan-out queries when the provider reports them (Codex `action.queries`). */
-  queries: S.optional(S.Array(S.String)),
-  /** Source links when the provider reports them (grok `action.sources`) —
-   *  re-encoded as the search block's result items so clients get real URLs. */
-  results: S.optional(
-    S.Array(S.Struct({ url: S.String, title: S.optional(S.String) })),
-  ),
-});
-export type TServerSearchCall = S.Schema.Type<typeof ServerSearchCall>;
-
-/**
  * Response-only assistant fields the decoder used to discard: `annotations`
  * (web-search URL citations) and `audio` (the audio output object, or on a
  * replayed turn the `{id}` reference to it).
@@ -149,10 +126,10 @@ const AssistantMessage = S.Struct({
   reasoning_content: S.optional(S.NullishOr(S.String)),
   /** Terminal `response.completed` reasoning round-trip (LiteLLM `Delta.reasoning_items`). */
   reasoning_items: S.optional(S.NullishOr(S.Array(S.Unknown))),
-  /** Provider-executed hosted web searches this turn (see `ServerSearchCall`).
+  /** Provider-executed hosted web searches this turn (see `ProviderToolRecord`).
    *  Optional on inbound history replay too — the gateway emits it, so it must
    *  also decode on the way back in (#181). */
-  server_search_calls: S.optional(S.NullishOr(S.Array(ServerSearchCall))),
+  provider_tool_calls: S.optional(S.NullishOr(S.Array(ProviderToolRecord))),
   cache_control: S.optional(S.NullOr(CacheControl)),
 });
 
@@ -420,8 +397,8 @@ const ChatChunkDelta = S.Struct({
   reasoning_content: S.optional(S.NullishOr(S.String)),
   reasoning_items: S.optional(S.NullishOr(S.Array(S.Unknown))),
   /** Provider-executed hosted web searches, emitted once per completed
-   *  provider search item (see `ServerSearchCall`). */
-  server_search_calls: S.optional(S.NullishOr(S.Array(ServerSearchCall))),
+   *  provider search item (see `ProviderToolRecord`). */
+  provider_tool_calls: S.optional(S.NullishOr(S.Array(ProviderToolRecord))),
 });
 
 const ChatChunkChoice = S.Struct({

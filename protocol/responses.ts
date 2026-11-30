@@ -254,11 +254,29 @@ const ResponsesOutputApplyPatchCall = S.Struct({
   }),
 });
 
+/** A provider-executed web search (`web_search_call`), reported not run. */
+const ResponsesOutputWebSearchCall = S.Struct({
+  type: S.Literals(["web_search_call"]),
+  id: S.String,
+  status: S.Literals(["completed", "in_progress", "searching", "failed"]),
+  action: S.optional(
+    S.Struct({
+      type: S.Literals(["search"]),
+      query: S.String,
+      queries: S.optional(S.Array(S.String)),
+      sources: S.optional(
+        S.Array(S.Struct({ type: S.Literals(["url"]), url: S.String })),
+      ),
+    }),
+  ),
+});
+
 export const ResponsesOutputItem = S.Union([
   ResponsesOutputMessage,
   ResponsesOutputFunctionCall,
   ResponsesOutputReasoning,
   ResponsesOutputApplyPatchCall,
+  ResponsesOutputWebSearchCall,
 ]);
 export type TResponsesOutputItem = S.Schema.Type<typeof ResponsesOutputItem>;
 

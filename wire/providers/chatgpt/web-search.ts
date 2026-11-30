@@ -6,7 +6,7 @@
  * `packages/cli/daemon/src/native-runtime/codex-web-search.ts`). On the Responses
  * API, that hosted capability is the OpenAI-native `{ type: "web_search" }`
  * tool, whose completed lifecycle is emitted as `web_search_call` and decoded
- * by `./streaming` into canonical `server_search_calls`.
+ * by `./streaming` into canonical `provider_tool_calls`.
  *
  * When an Anthropic client explicitly declares a `web_search_*` server tool,
  * the walker replaces the canonicalised client `web_search` function with this

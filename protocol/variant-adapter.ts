@@ -12,8 +12,12 @@
  * `tests/transport/variant-adapter-contract.test.ts` fails one without.
  */
 
-import type { TServerSearchCall } from "./chat";
 import type { TBridgeVariant } from "./execution-selection";
+import type {
+  TProviderToolRecord,
+  TProviderToolRecordKind,
+} from "./provider-tool-record";
+import { recordKindOfToolKind } from "./provider-tool-record";
 import type {
   TProviderToolCallResult,
   TProviderToolDescriptor,
@@ -61,12 +65,6 @@ export type TAdapterRequest =
       readonly config: Readonly<Record<string, unknown>>;
     };
 
-/**
- * What an adapter reports back. Today's carrier is the canonical
- * `ServerSearchCall`; the kind-keyed record type arrives in step 5a.
- */
-export type TProviderToolRecord = TServerSearchCall;
-
 /** A vendor approval answer (Muse: an approve-once `choiceId`). */
 export type TApprovalChoice = { readonly choiceId: string };
 
@@ -100,14 +98,13 @@ export type TVariantAdapter = {
   /** `<provider>:<variant>`, the name the registry uses. */
   readonly id: TVariantAdapterId;
   /** Byte-verbatim (Claude handrolled): no `enable`, records come from the
-   *  shared decode. Exempt from the `enable` and `records` static checks until
-   *  step 5e. */
+   *  shared Anthropic decode. Exempt from the `enable` static check only. */
   readonly passthrough?: true;
   /** Data: which kinds this variant serves, plus bundles. */
   readonly kinds: TVariantToolKinds;
   /** Kinds `records` can emit, served or not (Muse and Codex emit search
    *  records whenever one arrives). `kinds` must be a subset. */
-  readonly recordKinds: ReadonlyArray<TToolKind>;
+  readonly recordKinds: ReadonlyArray<TProviderToolRecordKind>;
   /** True when the runtime applies `isolation` per request scope, so a stored
    *  thread must not cross scopes (it joins the session and context keys).
    *  The Claude bridges always run sealed whatever the scope and omit it. */
@@ -317,6 +314,21 @@ export const suppressAlwaysServedClientTools = <
   tools: ReadonlyArray<T>,
 ): ReadonlyArray<T> =>
   suppressServedKindClientTools(tools, ALWAYS_SERVED_KINDS);
+
+/**
+ * The record kinds the runs of `kinds` (and of what they bring) report,
+ * derived from the catalog (`RECORD_KIND_OF_TOOL_KIND`), never spelled again:
+ * a request-side modifier reports none.
+ */
+export const recordKindsOfKinds = (
+  kinds: TVariantToolKinds,
+): ReadonlyArray<TProviderToolRecordKind> => [
+  ...new Set(
+    kindsWithBrings(kinds, Object.keys(kinds) as TToolKind[]).flatMap(
+      (kind) => recordKindOfToolKind(kind) ?? [],
+    ),
+  ),
+];
 
 /**
  * `served` plus every kind each one brings (a bundle, D8), in order, without

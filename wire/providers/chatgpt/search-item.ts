@@ -4,9 +4,13 @@
  * grok proxy adds `action.sources`) and grok's `x_*` custom tool calls report a
  * search the provider already ran inside the turn. `./streaming` folds these
  * into its canonical chunk stream; the adapters' `records` return the same
- * decode as `ServerSearchCall`s.
+ * decode as `ProviderToolRecord`s.
  */
-import type { TServerSearchCall } from "@openllmsh/sdk/protocol";
+import type {
+  TCodeExecutionRecord,
+  TProviderToolRecord,
+  TXSearchRecord,
+} from "@openllmsh/sdk/protocol";
 import {
   arrayField,
   objectField,
@@ -14,7 +18,7 @@ import {
   stringField,
 } from "./item-fields";
 
-// Both shapes map onto the canonical `server_search_calls` carrier, so the
+// Both shapes map onto the canonical `provider_tool_calls` carrier, so the
 // client wires re-encode them exactly like Codex hosted search.
 
 /** xAI's X-search item names, pinned from the live probe. An EXPLICIT
@@ -29,7 +33,9 @@ const X_SEARCH_TOOL_NAMES: ReadonlySet<string> = new Set([
 
 export const isServerSearchItem = (item: Record<string, unknown>): boolean => {
   const type = stringField(item, "type");
-  if (type === "web_search_call") return true;
+  if (type === "web_search_call" || type === "code_interpreter_call") {
+    return true;
+  }
   return (
     type === "custom_tool_call" &&
     X_SEARCH_TOOL_NAMES.has(stringField(item, "name") ?? "")
@@ -51,13 +57,40 @@ export type TServerSearchItem =
       results: ReadonlyArray<{ url: string }>;
     }
   | { kind: "open_page"; url: string }
-  | { kind: "immediate"; call: TServerSearchCall };
+  | { kind: "immediate"; call: TXSearchRecord | TCodeExecutionRecord };
 
 export const serverSearchOfItem = (
   item: Record<string, unknown>,
 ): TServerSearchItem | null => {
   if (!isServerSearchItem(item)) return null;
   const type = stringField(item, "type");
+  if (type === "code_interpreter_call") {
+    const id = stringField(item, "id") ?? stringField(item, "call_id");
+    const code = stringField(item, "code");
+    if (id === undefined || code === undefined || code === "") return null;
+    // Only the text logs: image outputs are provider-side files.
+    const logs = (arrayField(item, "outputs") ?? []).flatMap(
+      (output): string[] => {
+        if (output === null || typeof output !== "object") return [];
+        const fields = output as Record<string, unknown>;
+        const text =
+          stringField(fields, "type") === "logs"
+            ? stringField(fields, "logs")
+            : undefined;
+        return text === undefined ? [] : [text];
+      },
+    );
+    return {
+      kind: "immediate",
+      call: {
+        kind: "code_execution",
+        id,
+        code,
+        language: "python",
+        ...(logs.length > 0 ? { output: logs.join("") } : {}),
+      },
+    };
+  }
   if (type === "web_search_call") {
     const action = objectField(item, "action");
     if (action === undefined) return null;
@@ -96,7 +129,7 @@ export const serverSearchOfItem = (
   } catch {
     // Unparseable input — report the search with an empty query.
   }
-  return { kind: "immediate", call: { id, query } };
+  return { kind: "immediate", call: { kind: "x_search", id, query } };
 };
 
 /**
@@ -106,7 +139,7 @@ export const serverSearchOfItem = (
  */
 export const serverSearchRecordsOfItem = (
   item: unknown,
-): ReadonlyArray<TServerSearchCall> => {
+): ReadonlyArray<TProviderToolRecord> => {
   if (item === null || typeof item !== "object" || Array.isArray(item)) {
     return [];
   }

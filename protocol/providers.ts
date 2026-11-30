@@ -457,10 +457,11 @@ export type TAnthropicStopReason = S.Schema.Type<typeof AnthropicStopReason>;
 /** Server-tool activity counters. Clients (Claude Code's WebSearch) read
  *  `web_search_requests` to count searches — set both by genuine Anthropic
  *  passthrough and by the gateway's cross-wire re-encode of provider-hosted
- *  search (`server_search_calls`). ONE definition shared by the response
+ *  search (`provider_tool_calls`). ONE definition shared by the response
  *  usage and the terminal `message_delta` usage so the two can't drift. */
 const AnthropicServerToolUseUsage = S.Struct({
   web_search_requests: S.optional(S.Number),
+  web_fetch_requests: S.optional(S.Number),
 });
 
 export const AnthropicUsage = S.Struct({

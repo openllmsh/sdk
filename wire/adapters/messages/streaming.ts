@@ -9,6 +9,11 @@ import {
   anthropicStopReasonFrom,
   visibleAnswerAfterThought,
 } from "./anthropic-map";
+import type { TServerToolCounter } from "./provider-tool-blocks";
+import {
+  anthropicPairOfRecord,
+  serverToolCountersOf,
+} from "./provider-tool-blocks";
 import { plainTextFromReasoningItems } from "./reasoning-from-items";
 import {
   CLAUDE_NATIVE_ASSISTANT_CARRIER,
@@ -118,9 +123,9 @@ export type TMessagesStreamState = {
   nativeAssistantChannel: boolean;
   /** True after a signed thinking block was sealed this turn. */
   sealedSignedThinking: boolean;
-  /** Provider-executed hosted searches emitted so far — drives the terminal
-   *  `message_delta.usage.server_tool_use.web_search_requests`. */
-  serverSearchCount: number;
+  /** Provider-executed server tools emitted so far, by usage counter —
+   *  drives the terminal `message_delta.usage.server_tool_use`. */
+  serverToolCounts: Map<TServerToolCounter, number>;
 };
 
 export const newMessagesStreamState = (): TMessagesStreamState => ({
@@ -152,7 +157,7 @@ export const newMessagesStreamState = (): TMessagesStreamState => ({
   signedReasoningChannel: false,
   nativeAssistantChannel: false,
   sealedSignedThinking: false,
-  serverSearchCount: 0,
+  serverToolCounts: new Map(),
 });
 
 /**
@@ -566,12 +571,14 @@ export const chunkToMessagesEvents = (
   // `openTextBlock` allocates a fresh index for the post-search text. The
   // result content is an empty list — Codex never exposes result items; the
   // findings ride the grounded answer text (see the JSON adapter's note).
-  const deltaSearches = choice?.delta.server_search_calls ?? null;
-  if (deltaSearches !== null && deltaSearches !== undefined) {
+  const deltaRecords = choice?.delta.provider_tool_calls ?? null;
+  if (deltaRecords !== null) {
     // Boundary: seal any pending signature onto the thinking block before it
-    // is closed for the server-search blocks.
+    // is closed for the server-tool blocks.
     emitReasoningSignature(state, out);
-    for (const search of deltaSearches) {
+    for (const record of deltaRecords) {
+      const pair = anthropicPairOfRecord(record);
+      if (pair === null) continue;
       closeTextBlock(state, out);
       closeAllToolBlocks(state, out);
       closeThinkingBlock(state, out);
@@ -582,8 +589,8 @@ export const chunkToMessagesEvents = (
         index: useIndex,
         content_block: {
           type: "server_tool_use",
-          id: search.id,
-          name: "web_search",
+          id: pair.use.id,
+          name: pair.use.name,
           input: {},
         },
       });
@@ -592,7 +599,7 @@ export const chunkToMessagesEvents = (
         index: useIndex,
         delta: {
           type: "input_json_delta",
-          partial_json: JSON.stringify({ query: search.query }),
+          partial_json: JSON.stringify(pair.use.input),
         },
       });
       out.push({ type: "content_block_stop", index: useIndex });
@@ -601,18 +608,15 @@ export const chunkToMessagesEvents = (
       out.push({
         type: "content_block_start",
         index: resultIndex,
-        content_block: {
-          type: "web_search_tool_result",
-          tool_use_id: search.id,
-          content: (search.results ?? []).map((r) => ({
-            type: "web_search_result",
-            url: r.url,
-            title: r.title ?? r.url,
-          })),
-        },
+        content_block: pair.result,
       });
       out.push({ type: "content_block_stop", index: resultIndex });
-      state.serverSearchCount += 1;
+      if (pair.counter !== null) {
+        state.serverToolCounts.set(
+          pair.counter,
+          (state.serverToolCounts.get(pair.counter) ?? 0) + 1,
+        );
+      }
     }
   }
 
@@ -819,6 +823,7 @@ export const chunkToMessagesEvents = (
     }
 
     const outputTokens = chunk.usage?.completion_tokens ?? state.outputTokens;
+    const serverToolUse = serverToolCountersOf(state.serverToolCounts);
     out.push({
       type: "message_delta",
       delta: {
@@ -832,13 +837,7 @@ export const chunkToMessagesEvents = (
           cachedTokens: state.cacheReadTokens,
           cacheCreationTokens: state.cacheCreationTokens,
         }),
-        ...(state.serverSearchCount > 0
-          ? {
-              server_tool_use: {
-                web_search_requests: state.serverSearchCount,
-              },
-            }
-          : {}),
+        ...(serverToolUse !== null ? { server_tool_use: serverToolUse } : {}),
       },
     });
     out.push({ type: "message_stop" });

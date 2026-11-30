@@ -1188,70 +1188,186 @@
                                   }
                                 ]
                               },
-                              "server_search_calls": {
+                              "provider_tool_calls": {
                                 "anyOf": [
                                   {
                                     "type": "array",
                                     "items": {
-                                      "type": "object",
-                                      "properties": {
-                                        "id": {
-                                          "type": "string"
-                                        },
-                                        "query": {
-                                          "type": "string"
-                                        },
-                                        "queries": {
-                                          "anyOf": [
-                                            {
-                                              "type": "array",
-                                              "items": {
-                                                "type": "string"
-                                              }
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "type": "string",
+                                              "enum": [
+                                                "x_search"
+                                              ]
                                             },
-                                            {
-                                              "type": "null"
+                                            "id": {
+                                              "type": "string"
+                                            },
+                                            "query": {
+                                              "type": "string"
                                             }
-                                          ]
+                                          },
+                                          "required": [
+                                            "kind",
+                                            "id",
+                                            "query"
+                                          ],
+                                          "additionalProperties": false
                                         },
-                                        "results": {
-                                          "anyOf": [
-                                            {
-                                              "type": "array",
-                                              "items": {
-                                                "type": "object",
-                                                "properties": {
-                                                  "url": {
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "type": "string",
+                                              "enum": [
+                                                "web_fetch"
+                                              ]
+                                            },
+                                            "id": {
+                                              "type": "string"
+                                            },
+                                            "url": {
+                                              "type": "string"
+                                            },
+                                            "title": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "string"
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "kind",
+                                            "id",
+                                            "url"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "type": "string",
+                                              "enum": [
+                                                "code_execution"
+                                              ]
+                                            },
+                                            "id": {
+                                              "type": "string"
+                                            },
+                                            "code": {
+                                              "type": "string"
+                                            },
+                                            "language": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "string"
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ]
+                                            },
+                                            "output": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "string"
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "kind",
+                                            "id",
+                                            "code"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "web_search"
+                                                  ]
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ]
+                                            },
+                                            "id": {
+                                              "type": "string"
+                                            },
+                                            "query": {
+                                              "type": "string"
+                                            },
+                                            "queries": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "array",
+                                                  "items": {
                                                     "type": "string"
-                                                  },
-                                                  "title": {
-                                                    "anyOf": [
-                                                      {
-                                                        "type": "string"
-                                                      },
-                                                      {
-                                                        "type": "null"
-                                                      }
-                                                    ]
                                                   }
                                                 },
-                                                "required": [
-                                                  "url"
-                                                ],
-                                                "additionalProperties": false
-                                              }
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ]
                                             },
-                                            {
-                                              "type": "null"
+                                            "results": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "url": {
+                                                        "type": "string"
+                                                      },
+                                                      "title": {
+                                                        "anyOf": [
+                                                          {
+                                                            "type": "string"
+                                                          },
+                                                          {
+                                                            "type": "null"
+                                                          }
+                                                        ]
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "url"
+                                                    ],
+                                                    "additionalProperties": false
+                                                  }
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ]
                                             }
-                                          ]
+                                          },
+                                          "required": [
+                                            "id",
+                                            "query"
+                                          ],
+                                          "additionalProperties": false
                                         }
-                                      },
-                                      "required": [
-                                        "id",
-                                        "query"
-                                      ],
-                                      "additionalProperties": false
+                                      ]
                                     }
                                   },
                                   {
@@ -2939,70 +3055,186 @@
                                 }
                               ]
                             },
-                            "server_search_calls": {
+                            "provider_tool_calls": {
                               "anyOf": [
                                 {
                                   "type": "array",
                                   "items": {
-                                    "type": "object",
-                                    "properties": {
-                                      "id": {
-                                        "type": "string"
-                                      },
-                                      "query": {
-                                        "type": "string"
-                                      },
-                                      "queries": {
-                                        "anyOf": [
-                                          {
-                                            "type": "array",
-                                            "items": {
-                                              "type": "string"
-                                            }
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "x_search"
+                                            ]
                                           },
-                                          {
-                                            "type": "null"
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "query": {
+                                            "type": "string"
                                           }
-                                        ]
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "id",
+                                          "query"
+                                        ],
+                                        "additionalProperties": false
                                       },
-                                      "results": {
-                                        "anyOf": [
-                                          {
-                                            "type": "array",
-                                            "items": {
-                                              "type": "object",
-                                              "properties": {
-                                                "url": {
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "web_fetch"
+                                            ]
+                                          },
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "url": {
+                                            "type": "string"
+                                          },
+                                          "title": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string"
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "id",
+                                          "url"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "code_execution"
+                                            ]
+                                          },
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "code": {
+                                            "type": "string"
+                                          },
+                                          "language": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string"
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "output": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string"
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "id",
+                                          "code"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string",
+                                                "enum": [
+                                                  "web_search"
+                                                ]
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "query": {
+                                            "type": "string"
+                                          },
+                                          "queries": {
+                                            "anyOf": [
+                                              {
+                                                "type": "array",
+                                                "items": {
                                                   "type": "string"
-                                                },
-                                                "title": {
-                                                  "anyOf": [
-                                                    {
-                                                      "type": "string"
-                                                    },
-                                                    {
-                                                      "type": "null"
-                                                    }
-                                                  ]
                                                 }
                                               },
-                                              "required": [
-                                                "url"
-                                              ],
-                                              "additionalProperties": false
-                                            }
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
                                           },
-                                          {
-                                            "type": "null"
+                                          "results": {
+                                            "anyOf": [
+                                              {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "url": {
+                                                      "type": "string"
+                                                    },
+                                                    "title": {
+                                                      "anyOf": [
+                                                        {
+                                                          "type": "string"
+                                                        },
+                                                        {
+                                                          "type": "null"
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "url"
+                                                  ],
+                                                  "additionalProperties": false
+                                                }
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
                                           }
-                                        ]
+                                        },
+                                        "required": [
+                                          "id",
+                                          "query"
+                                        ],
+                                        "additionalProperties": false
                                       }
-                                    },
-                                    "required": [
-                                      "id",
-                                      "query"
-                                    ],
-                                    "additionalProperties": false
+                                    ]
                                   }
                                 },
                                 {
@@ -5999,6 +6231,24 @@
                               "type": "object",
                               "properties": {
                                 "web_search_requests": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "Infinity",
+                                        "-Infinity",
+                                        "NaN"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "web_fetch_requests": {
                                   "anyOf": [
                                     {
                                       "type": "number"
@@ -9379,6 +9629,115 @@
                               "call_id",
                               "status",
                               "operation"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "web_search_call"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "completed",
+                                  "in_progress",
+                                  "searching",
+                                  "failed"
+                                ]
+                              },
+                              "action": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "type": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "enum": [
+                                              "search"
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      "query": {
+                                        "type": "string"
+                                      },
+                                      "queries": {
+                                        "anyOf": [
+                                          {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "sources": {
+                                        "anyOf": [
+                                          {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "type": {
+                                                  "anyOf": [
+                                                    {
+                                                      "type": "string",
+                                                      "enum": [
+                                                        "url"
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                "url": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "type",
+                                                "url"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "type",
+                                      "query"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "id",
+                              "status"
                             ],
                             "additionalProperties": false
                           }

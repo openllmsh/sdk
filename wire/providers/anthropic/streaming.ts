@@ -9,6 +9,12 @@ import { AnthropicStreamEvent } from "@openllmsh/sdk/protocol";
 import { normalizeToolCallFinishReason } from "../../lib/streaming/finish-reason";
 import { decodeProviderEventStream } from "../../lib/streaming/provider-decode";
 import { UpstreamStreamError } from "../../lib/streaming/upstream-error";
+import type { TServerToolUse } from "./server-tool-records";
+import {
+  serverToolRecordOf,
+  serverToolResultIdOf,
+  serverToolUseOf,
+} from "./server-tool-records";
 
 const compactionPayloadToText = (raw: unknown): string => {
   if (raw === null || raw === undefined) return "";
@@ -59,6 +65,10 @@ export type TAnthropicStreamState = {
   toolCallIndexFor: Map<number, number>;
   /** Next OpenAI tool_calls index to assign. */
   nextToolCallIndex: number;
+  /** Server tool uses still streaming their input, by content-block index. */
+  serverToolOpen: Map<number, { id: string; name: string; json: string }>;
+  /** Finished server tool uses, by id, waiting for their result block. */
+  serverToolUses: Map<string, TServerToolUse>;
 };
 
 export const newAnthropicStreamState = (
@@ -75,6 +85,8 @@ export const newAnthropicStreamState = (
     : {}),
   toolCallIndexFor: new Map(),
   nextToolCallIndex: 0,
+  serverToolOpen: new Map(),
+  serverToolUses: new Map(),
 });
 
 export const fromAnthropicStreamEvent = (
@@ -104,6 +116,40 @@ export const fromAnthropicStreamEvent = (
   }
 
   if (event.type === "content_block_start") {
+    // A server tool the provider ran inside the turn: remember the use, and
+    // report the record when its result block arrives. Neither is a client
+    // tool call.
+    const serverUse = serverToolUseOf(event.content_block);
+    if (serverUse !== null) {
+      const preset = JSON.stringify(serverUse.input ?? {});
+      state.serverToolOpen.set(event.index, {
+        id: serverUse.id,
+        name: serverUse.name,
+        json: preset === "{}" ? "" : preset,
+      });
+      return null;
+    }
+    const resultId = serverToolResultIdOf(event.content_block);
+    if (resultId !== undefined) {
+      const use = state.serverToolUses.get(resultId);
+      state.serverToolUses.delete(resultId);
+      const record =
+        use === undefined ? null : serverToolRecordOf(use, event.content_block);
+      if (record === null) return null;
+      return {
+        id: state.id ?? "",
+        object: "chat.completion.chunk",
+        created: state.created,
+        model: state.model,
+        choices: [
+          {
+            index: 0,
+            delta: { provider_tool_calls: [record] },
+            finish_reason: null,
+          },
+        ],
+      };
+    }
     if (event.content_block.type === "tool_use") {
       const toolCallIndex = state.nextToolCallIndex;
       state.nextToolCallIndex += 1;
@@ -196,6 +242,11 @@ export const fromAnthropicStreamEvent = (
       };
     }
     if (event.delta.type === "input_json_delta") {
+      const open = state.serverToolOpen.get(event.index);
+      if (open !== undefined) {
+        open.json += event.delta.partial_json;
+        return null;
+      }
       const toolCallIndex = state.toolCallIndexFor.get(event.index);
       if (toolCallIndex === undefined) return null;
       return {
@@ -236,6 +287,24 @@ export const fromAnthropicStreamEvent = (
         ],
       };
     }
+    return null;
+  }
+
+  if (event.type === "content_block_stop") {
+    const open = state.serverToolOpen.get(event.index);
+    if (open === undefined) return null;
+    state.serverToolOpen.delete(event.index);
+    let input: unknown = {};
+    try {
+      input = open.json === "" ? {} : JSON.parse(open.json);
+    } catch {
+      // An unparseable input reports no record (the use is kept bare).
+    }
+    state.serverToolUses.set(open.id, {
+      id: open.id,
+      name: open.name,
+      input,
+    });
     return null;
   }
 

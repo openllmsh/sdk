@@ -54,7 +54,7 @@ export const isMeaningfulChunk = (chunk: TChatCompletionChunk): boolean => {
       nonEmpty(d.refusal) ||
       nonEmptyArr(d.tool_calls) ||
       nonEmptyArr(d.reasoning_items) ||
-      nonEmptyArr(d.server_search_calls)
+      nonEmptyArr(d.provider_tool_calls)
     );
   });
 };
