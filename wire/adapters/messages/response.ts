@@ -4,6 +4,7 @@ import type {
   TChatCompletionResponse,
   TToolCall,
 } from "@openllmsh/sdk/protocol";
+import { isSearchRecord } from "@openllmsh/sdk/protocol";
 import { ensureCompactionSafeVisibleText } from "../../features/compaction/compaction-text";
 import { parseToolArguments } from "../../lib/canonical/message";
 import {
@@ -90,7 +91,9 @@ export const toAnthropicMessagesResponse = (
   // an empty result list — honest: the search ran, its findings ride the
   // grounded answer text. Clients like Claude Code count these blocks (and
   // `usage.server_tool_use.web_search_requests`) for their "Did N searches".
-  const serverSearches = choice?.message.server_search_calls ?? [];
+  const serverSearches = (choice?.message.provider_tool_calls ?? []).filter(
+    isSearchRecord,
+  );
   for (const search of serverSearches) {
     content.push({
       type: "server_tool_use",
@@ -101,11 +104,13 @@ export const toAnthropicMessagesResponse = (
     content.push({
       type: "web_search_tool_result",
       tool_use_id: search.id,
-      content: (search.results ?? []).map((r) => ({
-        type: "web_search_result",
-        url: r.url,
-        title: r.title ?? r.url,
-      })),
+      content: (search.kind === "x_search" ? [] : (search.results ?? [])).map(
+        (r) => ({
+          type: "web_search_result",
+          url: r.url,
+          title: r.title ?? r.url,
+        }),
+      ),
     });
   }
   // A `thinking` block is emitted ONLY when it carries a replay-safe

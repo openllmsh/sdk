@@ -20,7 +20,7 @@ import { GROK_KINDS } from "./kinds";
  * `web_search` FUNCTION tool for these native tools — one search owner per
  * turn, execution fully provider-side (no gateway loop; the turn completes
  * in one request). The chatgpt streaming decoder re-emits the lifecycle as
- * canonical `server_search_calls`, and the messages encoders re-encode the
+ * canonical `provider_tool_calls`, and the messages encoders re-encode the
  * blocks + usage the client expects.
  */
 

@@ -1,7 +1,7 @@
 import type {
   TChatCompletionChunk,
   TChatGptProviderOptions,
-  TServerSearchCall,
+  TProviderToolRecord,
 } from "@openllmsh/sdk/protocol";
 import type { TReasoningItem } from "../../adapters/messages/reasoning-signature";
 import { buildReasoningItem } from "../../adapters/messages/reasoning-signature";
@@ -259,7 +259,7 @@ const isToolCallItem = (item: Record<string, unknown>): boolean =>
 //     the query in the item's JSON `input`. These MUST be recognised before
 //     the apply_patch/custom-tool classification, or they'd leak to the
 //     client as an unexecutable apply_patch tool call.
-// Both map onto the canonical `server_search_calls` carrier, so the client
+// Both map onto the canonical `provider_tool_calls` carrier, so the client
 // wires re-encode them exactly like Codex hosted search.
 
 const toolCallId = (item: Record<string, unknown>): string | undefined =>
@@ -403,8 +403,8 @@ const terminalChunk = (
     }
   }
   const reasoningItems = drainUnemittedReasoning(state);
-  const serverSearchCalls = [...state.serverSearchById.entries()].map(
-    ([id, search]): TServerSearchCall => ({
+  const providerToolCalls = [...state.serverSearchById.entries()].map(
+    ([id, search]): TProviderToolRecord => ({
       id,
       query: search.query,
       ...(search.queries !== undefined ? { queries: [...search.queries] } : {}),
@@ -487,8 +487,8 @@ const terminalChunk = (
           ...(reasoningItems.length > 0
             ? { reasoning_items: reasoningItems }
             : {}),
-          ...(serverSearchCalls.length > 0
-            ? { server_search_calls: serverSearchCalls }
+          ...(providerToolCalls.length > 0
+            ? { provider_tool_calls: providerToolCalls }
             : {}),
           ...(terminalToolCalls.length > 0
             ? { tool_calls: terminalToolCalls }
@@ -601,7 +601,7 @@ export const chatGptEventToChunk = (
             choices: [
               {
                 index: 0,
-                delta: { server_search_calls: [search.call] },
+                delta: { provider_tool_calls: [search.call] },
                 finish_reason: null,
               },
             ],
@@ -618,7 +618,7 @@ export const chatGptEventToChunk = (
                 {
                   index: 0,
                   delta: {
-                    server_search_calls: [
+                    provider_tool_calls: [
                       {
                         id: search.id,
                         query: search.query,

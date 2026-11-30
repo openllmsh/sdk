@@ -3,7 +3,7 @@
  *
  * One record per tool run the PROVIDER did inside a turn (the gateway never
  * executes anything to produce one; it only reports what ran), keyed by
- * `kind`. It replaces `ServerSearchCall`: a `web_search` record keeps the old
+ * `kind`. It replaces the old server-search carrier: a `web_search` record keeps the old
  * shape, so searches the chat UI already stored need no migration (its `kind`
  * is optional on the wire, and an absent `kind` IS `web_search`).
  *
@@ -84,6 +84,16 @@ export type TCodeExecutionRecord = S.Schema.Type<typeof CodeExecutionRecord>;
 export const recordKindOf = (
   record: TProviderToolRecord,
 ): TProviderToolRecordKind => record.kind ?? "web_search";
+
+/** A record that reports a search query (the chat UI's "searched" line). */
+export type TSearchRecord = TWebSearchRecord | TXSearchRecord;
+
+export const isSearchRecord = (
+  record: TProviderToolRecord,
+): record is TSearchRecord => {
+  const kind = recordKindOf(record);
+  return kind === "web_search" || kind === "x_search";
+};
 
 /** The client wire formats a record is encoded for. */
 export const RECORD_FORMATS = ["anthropic", "responses", "chat"] as const;

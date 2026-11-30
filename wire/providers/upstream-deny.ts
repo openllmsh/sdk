@@ -72,7 +72,7 @@ export type TProviderParamPolicy = {
  *    becomes absent, which is what it already was.
  *
  * Everything else is left ALONE — `reasoning_content`, `reasoning_items`,
- * `server_search_calls`, `cache_control` and any vendor extension keep
+ * `provider_tool_calls`, `cache_control` and any vendor extension keep
  * flowing exactly as before. This is two named fields, not a purge, and it is
  * opt-in per provider so no other openai-wire backend is narrowed.
  */

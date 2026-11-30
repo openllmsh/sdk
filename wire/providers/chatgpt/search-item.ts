@@ -4,9 +4,12 @@
  * grok proxy adds `action.sources`) and grok's `x_*` custom tool calls report a
  * search the provider already ran inside the turn. `./streaming` folds these
  * into its canonical chunk stream; the adapters' `records` return the same
- * decode as `ServerSearchCall`s.
+ * decode as `ProviderToolRecord`s.
  */
-import type { TServerSearchCall } from "@openllmsh/sdk/protocol";
+import type {
+  TProviderToolRecord,
+  TXSearchRecord,
+} from "@openllmsh/sdk/protocol";
 import {
   arrayField,
   objectField,
@@ -14,7 +17,7 @@ import {
   stringField,
 } from "./item-fields";
 
-// Both shapes map onto the canonical `server_search_calls` carrier, so the
+// Both shapes map onto the canonical `provider_tool_calls` carrier, so the
 // client wires re-encode them exactly like Codex hosted search.
 
 /** xAI's X-search item names, pinned from the live probe. An EXPLICIT
@@ -51,7 +54,7 @@ export type TServerSearchItem =
       results: ReadonlyArray<{ url: string }>;
     }
   | { kind: "open_page"; url: string }
-  | { kind: "immediate"; call: TServerSearchCall };
+  | { kind: "immediate"; call: TXSearchRecord };
 
 export const serverSearchOfItem = (
   item: Record<string, unknown>,
@@ -96,7 +99,7 @@ export const serverSearchOfItem = (
   } catch {
     // Unparseable input — report the search with an empty query.
   }
-  return { kind: "immediate", call: { id, query } };
+  return { kind: "immediate", call: { kind: "x_search", id, query } };
 };
 
 /**
@@ -106,7 +109,7 @@ export const serverSearchOfItem = (
  */
 export const serverSearchRecordsOfItem = (
   item: unknown,
-): ReadonlyArray<TServerSearchCall> => {
+): ReadonlyArray<TProviderToolRecord> => {
   if (item === null || typeof item !== "object" || Array.isArray(item)) {
     return [];
   }

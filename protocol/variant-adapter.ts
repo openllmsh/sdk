@@ -12,9 +12,11 @@
  * `tests/transport/variant-adapter-contract.test.ts` fails one without.
  */
 
-import type { TServerSearchCall } from "./chat";
 import type { TBridgeVariant } from "./execution-selection";
-import type { TProviderToolRecordKind } from "./provider-tool-record";
+import type {
+  TProviderToolRecord,
+  TProviderToolRecordKind,
+} from "./provider-tool-record";
 import type {
   TProviderToolCallResult,
   TProviderToolDescriptor,
@@ -115,7 +117,7 @@ export type TVariantAdapter = {
     served: ReadonlyArray<TToolKind>,
   ): TAdapterRequest;
   /** Provider tool records found in one vendor event / item / reply. */
-  records(event: unknown): ReadonlyArray<TServerSearchCall>;
+  records(event: unknown): ReadonlyArray<TProviderToolRecord>;
   /** Vendors that ask before running a tool: the vendor's own choice, or null.
    *  Approval of the caller's own tools stays independent of served kinds. */
   approve?(

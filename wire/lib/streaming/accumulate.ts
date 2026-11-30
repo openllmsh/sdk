@@ -1,7 +1,7 @@
 import type {
   TChatCompletionChunk,
   TChatCompletionResponse,
-  TServerSearchCall,
+  TProviderToolRecord,
   TToolCall,
 } from "@openllmsh/sdk/protocol";
 
@@ -55,7 +55,7 @@ export const accumulateChunksToResponse = async (
   let reasoningItems: ReadonlyArray<unknown> | undefined;
   // Provider-executed hosted searches (Codex `webSearch` items) — each delta
   // carries the completed call(s); collect them all for the final message.
-  const serverSearchCalls: TServerSearchCall[] = [];
+  const providerToolCalls: TProviderToolRecord[] = [];
 
   try {
     for (;;) {
@@ -98,10 +98,10 @@ export const accumulateChunksToResponse = async (
           reasoningItems = delta.reasoning_items;
         }
         if (
-          Array.isArray(delta.server_search_calls) &&
-          delta.server_search_calls.length > 0
+          Array.isArray(delta.provider_tool_calls) &&
+          delta.provider_tool_calls.length > 0
         ) {
-          serverSearchCalls.push(...delta.server_search_calls);
+          providerToolCalls.push(...delta.provider_tool_calls);
         }
         if (Array.isArray(delta.tool_calls)) {
           for (const tc of delta.tool_calls) {
@@ -206,8 +206,8 @@ export const accumulateChunksToResponse = async (
           ...(reasoningItems !== undefined
             ? { reasoning_items: [...reasoningItems] }
             : {}),
-          ...(serverSearchCalls.length > 0
-            ? { server_search_calls: serverSearchCalls }
+          ...(providerToolCalls.length > 0
+            ? { provider_tool_calls: providerToolCalls }
             : {}),
         },
         finish_reason: effectiveFinishReason,

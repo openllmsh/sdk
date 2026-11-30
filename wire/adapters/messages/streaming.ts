@@ -2,6 +2,7 @@ import type {
   TAnthropicStreamEvent,
   TChatCompletionChunk,
 } from "@openllmsh/sdk/protocol";
+import { isSearchRecord } from "@openllmsh/sdk/protocol";
 import { ensureCompactionSafeVisibleText } from "../../features/compaction/compaction-text";
 import { encodeSseEvent } from "../../lib/streaming/sse";
 import { upstreamErrorFrom } from "../../lib/streaming/upstream-error";
@@ -566,7 +567,8 @@ export const chunkToMessagesEvents = (
   // `openTextBlock` allocates a fresh index for the post-search text. The
   // result content is an empty list — Codex never exposes result items; the
   // findings ride the grounded answer text (see the JSON adapter's note).
-  const deltaSearches = choice?.delta.server_search_calls ?? null;
+  const deltaSearches =
+    choice?.delta.provider_tool_calls?.filter(isSearchRecord) ?? null;
   if (deltaSearches !== null && deltaSearches !== undefined) {
     // Boundary: seal any pending signature onto the thinking block before it
     // is closed for the server-search blocks.
@@ -604,7 +606,10 @@ export const chunkToMessagesEvents = (
         content_block: {
           type: "web_search_tool_result",
           tool_use_id: search.id,
-          content: (search.results ?? []).map((r) => ({
+          content: (search.kind === "x_search"
+            ? []
+            : (search.results ?? [])
+          ).map((r) => ({
             type: "web_search_result",
             url: r.url,
             title: r.title ?? r.url,
