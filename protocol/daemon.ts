@@ -1460,6 +1460,33 @@ export const daemonPlanSigningPayload = (
   return `${limited}\nrev:${policyRev}`;
 };
 
+// ─── POST /api/daemon/permission-claim ───────────────────────────────
+//
+// A browser or a fleet daemon asks for a permission claim addressed to ONE of
+// the caller's own devices, to carry in the `permission_claim` field of its
+// tunnel OPEN. The device is chosen first; the claim is bound to it (`aud`).
+// Origin-side tunnels and the daemon's plan fetch get theirs without asking.
+export const PermissionClaimRequest = S.Struct({
+  /** The serving device's API key id. Must be one of the caller's own. */
+  device_key_id: S.String.check(S.isMinLength(1), S.isMaxLength(128)),
+  /** Who presents the claim at the device. */
+  consumer: S.Literals(["browser", "daemon"]),
+});
+export type TPermissionClaimRequest = S.Schema.Type<
+  typeof PermissionClaimRequest
+>;
+
+export const PermissionClaimResponse = S.Struct({
+  /** Null: the caller never gets a claim (a connector app) or the cloud has no
+   *  signing secret; the device then treats the request as public only. */
+  permission_claim: S.NullOr(S.String),
+  /** Epoch milliseconds the claim stops verifying; null with no claim. */
+  expires_at: S.NullOr(S.Number),
+});
+export type TPermissionClaimResponse = S.Schema.Type<
+  typeof PermissionClaimResponse
+>;
+
 // ─── GET /api/daemon/plan (daemon → cloud) ───────────────────────────
 //
 // The local-first gateway's plan fetch: the signed plan tuple, returned as

@@ -15,6 +15,7 @@ import {
   OPENLLM_CHAIN_HEADER,
   OPENLLM_RESOLVED_MODEL_HEADER,
 } from "./inference-headers";
+import { PERMISSION_CLAIM_B64_MAX } from "./permission-claim";
 import { RealtimeStreamOpenPayload } from "./realtime";
 import { TEAM_GRANT_B64_MAX } from "./team-grant";
 
@@ -413,6 +414,15 @@ export const TunnelForwardHeaders = S.Struct({
    */
   hop_grant: S.optional(S.String.check(S.isMaxLength(HOP_GRANT_B64_MAX))),
   /**
+   * Cloud-signed permission claim (`permission-claim.ts`) the serving device
+   * verifies with its own per-device key. Same-user targets only, never on a
+   * team hop; absent means public only. The daemon reads it from the OPEN,
+   * never from a request header.
+   */
+  permission_claim: S.optional(
+    S.String.check(S.isMaxLength(PERMISSION_CLAIM_B64_MAX)),
+  ),
+  /**
    * The subscription provider a fleet consumer could not serve itself and
    * is asking this peer for. Mapped to {@link FLEET_PROVIDER_HEADER}; a peer
    * that can't serve it answers with {@link FLEET_DECLINE_HEADER} instead of
@@ -773,6 +783,7 @@ export const parseStreamOpenPayload = (
       "video_id",
       "team_grant",
       "hop_grant",
+      "permission_claim",
       "fleet_provider",
       "fleet_model",
     ])
