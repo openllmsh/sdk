@@ -183,3 +183,11 @@ export const verifyPermissionClaim = async (
 export const claimAllowsProviderAccount = (
   claim: TPermissionClaim | null,
 ): boolean => claim?.perms.includes("provider_account.use") === true;
+
+/**
+ * A key policy's revision (the 16-hex-digit `policyRevision`) as the claim's
+ * numeric `policy_rev`: the first 12 digits, a safe integer. A claim and the
+ * plan's signed `rev:` line agree when this maps one to the other.
+ */
+export const policyRevNumber = (rev: string): number =>
+  /^[a-f0-9]{12,}/.test(rev) ? Number.parseInt(rev.slice(0, 12), 16) : -1;
