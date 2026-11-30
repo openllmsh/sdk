@@ -74,6 +74,7 @@ export * from "./tool-kinds";
 export * from "./transcription-encoding";
 export * from "./url-locality";
 export * from "./usage-snapshots";
+export * from "./variant-adapter";
 export * from "./vendor-cli-install";
 export * from "./video-job-plan";
 export * from "./videos";
