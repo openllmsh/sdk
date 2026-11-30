@@ -22,6 +22,30 @@ export const claudeHandrolledAdapter: TVariantAdapter = {
       evidence:
         "live check 2026-11-30: web_fetch on a Claude subscription returned server_tool_use + web_fetch_tool_result (issue #1120 §7)",
     },
+    tool_search: {
+      why: "Anthropic's server-side tool search is stateless and runs inside the request; the body is forwarded byte-verbatim.",
+      evidence:
+        "https://docs.anthropic.com/en/docs/agents-and-tools/tool-use/tool-search-tool; packages/sdk/protocol/tool-kinds.ts",
+    },
+    vendor_mcp: {
+      why: "`mcp_servers` with an `mcp_toolset` entry: Anthropic calls the caller-supplied server URL inside the request, touching no account state.",
+      evidence:
+        "https://docs.anthropic.com/en/docs/agents-and-tools/mcp-connector; packages/sdk/protocol/tool-kinds.ts",
+    },
+    container_ref: {
+      why: "A reused `container` id rides the byte-verbatim body; the container belongs to the account, so it stays account scope.",
+      evidence:
+        "https://docs.anthropic.com/en/docs/agents-and-tools/tool-use/code-execution-tool#container-reuse",
+    },
+    file_ref: {
+      why: "A `file_id` rides the byte-verbatim body to Anthropic's Files API; account scope.",
+      evidence: "https://docs.anthropic.com/en/docs/build-with-claude/files",
+    },
+    skill: {
+      why: "`container.skills` ride the byte-verbatim body; the skills are the account's own, so account scope.",
+      evidence:
+        "https://docs.anthropic.com/en/docs/agents-and-tools/agent-skills",
+    },
     code_execution_container: {
       why: "Container code execution ran on a Claude subscription through handrolled; the container outlives the request, so it stays account scope.",
       evidence:
