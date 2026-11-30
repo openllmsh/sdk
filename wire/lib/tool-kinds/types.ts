@@ -1,7 +1,11 @@
-import type { TToolKind, TToolScope } from "@openllmsh/sdk/protocol";
+import type {
+  TToolHitKind,
+  TToolKind,
+  TToolScope,
+} from "@openllmsh/sdk/protocol";
 
 /** A kind that can be a hit: every catalog kind except the caller class. */
-export type TToolHitKind = Exclude<TToolKind, "client_tool"> | "unknown";
+export type { TToolHitKind };
 
 /** One tool, field or block in the raw body that maps to a kind. */
 export type TToolKindHit = {
