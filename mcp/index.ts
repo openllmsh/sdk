@@ -20,6 +20,12 @@ export {
   toolNameFor,
   uploadTranscription,
 } from "./handle";
+export type { THostUpstreams, THostUpstreamsOptions } from "./host-upstreams";
+export {
+  availableProviderUpstreams,
+  beginHostUpstreams,
+  fetchKeyPermissions,
+} from "./host-upstreams";
 export type {
   TBeginMarketplaceLoadOptions,
   TCreateMcpServerOptions,
