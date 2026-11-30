@@ -265,6 +265,91 @@ export const attachMarketplaceUpstreams = (
     find?.update({ description: findSpec.description });
 };
 
+/** The upstream tools {@link syncUpstreams} registered on a server. */
+const syncedUpstreamTools = new WeakMap<
+  McpServer,
+  Map<
+    string,
+    {
+      readonly signature: string;
+      readonly registered: RegisteredTool | undefined;
+    }
+  >
+>();
+
+/**
+ * Make `server` expose exactly `upstreams`' CURRENT tools: add new ones,
+ * re-register changed ones, remove those that went away. Every change goes
+ * through the SDK's register / update / remove, which sends
+ * `tools/list_changed`. For upstreams that refresh (`TUpstream.refresh`),
+ * where {@link attachMarketplaceUpstreams} only ever adds. Returns true when
+ * anything changed.
+ */
+export const syncUpstreams = (
+  server: McpServer,
+  upstreams: readonly TUpstream[],
+): boolean => {
+  const entry = serverCatalogs.get(server);
+  if (entry === undefined) return false;
+  const { catalog, find } = entry;
+  const owned =
+    syncedUpstreamTools.get(server) ??
+    new Map<
+      string,
+      {
+        readonly signature: string;
+        readonly registered: RegisteredTool | undefined;
+      }
+    >();
+  syncedUpstreamTools.set(server, owned);
+  const taken = new Set(
+    [...catalog.names()].filter((name) => !owned.has(name)),
+  );
+  const desired = upstreamCatalogTools<CallToolResult>(
+    upstreams,
+    (upstream, toolName, args) => upstream.call(toolName, args),
+    { alreadyRegistered: taken },
+  ).filter((tool) => {
+    try {
+      fromJsonSchema<Record<string, unknown>>(tool.inputSchema);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  const signatureOf = (tool: TCatalogTool<CallToolResult>): string =>
+    JSON.stringify([tool.description, tool.inputSchema, tool.annotations]);
+  const wanted = new Map(desired.map((tool) => [tool.name, tool]));
+  let changed = false;
+  for (const [name, current] of [...owned]) {
+    const next = wanted.get(name);
+    if (next !== undefined && signatureOf(next) === current.signature) continue;
+    current.registered?.remove();
+    catalog.remove([name]);
+    owned.delete(name);
+    changed = true;
+  }
+  const fresh = desired.filter((tool) => !owned.has(tool.name));
+  if (fresh.length > 0) {
+    const registered = registerListed(server, catalog, catalog.add(fresh));
+    for (const tool of fresh) {
+      owned.set(tool.name, {
+        signature: signatureOf(tool),
+        registered: registered.get(tool.name),
+      });
+    }
+    changed = true;
+  }
+  if (changed) {
+    const findSpec = catalog
+      .listed()
+      .find((tool) => tool.name === OPENLLM_API_FIND_TOOL);
+    if (findSpec !== undefined)
+      find?.update({ description: findSpec.description });
+  }
+  return changed;
+};
+
 export type TLaunchConnected = {
   readonly upstreams: readonly TUpstream[];
 };

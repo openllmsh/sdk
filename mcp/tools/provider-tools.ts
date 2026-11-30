@@ -1,0 +1,270 @@
+/**
+ * CLI-only provider tools (Claude's Artifact, ChatGPT connectors) as one more
+ * `TUpstream` per provider, served THROUGH the one `openllm` MCP server as
+ * `claude__<tool>` / `codex__<tool>` (issue #1120 §4, step 6). Both ids are
+ * reserved, so a marketplace entry can never shadow them.
+ *
+ * Listing and calling go to the gateway (`POST /v1/provider-tools/{list,call}`
+ * on the cloud, or the local daemon when it answers: the base is injected).
+ * The gateway decides everything (the key's `provider_account.use`, apps and
+ * teams refused, the device picked); this module only exists when the host has
+ * seen that permission, and is otherwise never created.
+ *
+ * The tools are dynamic: `refresh()` re-lists (on connect, then every 10
+ * minutes) and the host runs `syncUpstreams` so the server sends
+ * `tools/list_changed`. A denied tool (the catalog deny list) is neither
+ * listed nor callable here; the daemon enforces it again.
+ */
+
+import type { CallToolResult } from "@modelcontextprotocol/server";
+import type {
+  TProviderToolProvider,
+  TProviderToolsListResponse,
+} from "@openllmsh/sdk/protocol";
+import {
+  isProviderToolDenied,
+  PROVIDER_TOOL_CLIENT_TIMEOUT_MS,
+  PROVIDER_TOOL_PROVIDERS,
+  PROVIDER_TOOLS_LIST_BUDGET_MS,
+} from "@openllmsh/sdk/protocol";
+import type { TUpstream, TUpstreamTool } from "./marketplace";
+
+/** Re-list cadence (the daemon caches each listing for the same time). */
+export const PROVIDER_TOOLS_REFRESH_MS = 10 * 60_000;
+
+export type TProviderToolsUpstreamOptions = {
+  /** The gateway base: cloud origin, or the local daemon's loopback base. */
+  readonly base: () => Promise<string> | string;
+  readonly apiKey: string;
+  readonly fetch?: typeof globalThis.fetch;
+  /** Overrides the 270 s call timeout (tests). */
+  readonly callTimeoutMs?: number;
+  /** Overrides the list timeout (tests). */
+  readonly listTimeoutMs?: number;
+};
+
+const errorResult = (text: string): CallToolResult => ({
+  content: [{ type: "text", text }],
+  isError: true,
+});
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  v !== null && typeof v === "object" && !Array.isArray(v);
+
+/** The one `result` / `error` event of a call's SSE body (keepalive comments
+ *  ignored). Null when the stream ended with neither. */
+export const readProviderToolSse = async (
+  body: ReadableStream<Uint8Array>,
+): Promise<CallToolResult | null> => {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  const take = (): CallToolResult | null => {
+    for (;;) {
+      const end = buffer.search(/\r?\n\r?\n/);
+      if (end < 0) return null;
+      const block = buffer.slice(0, end);
+      buffer = buffer.slice(end).replace(/^\r?\n\r?\n/, "");
+      let event = "";
+      const data: string[] = [];
+      for (const line of block.split(/\r?\n/)) {
+        if (line.startsWith(":")) continue;
+        if (line.startsWith("event:")) event = line.slice(6).trim();
+        else if (line.startsWith("data:")) data.push(line.slice(5).trimStart());
+      }
+      if (event !== "result" && event !== "error") continue;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(data.join("\n"));
+      } catch {
+        return errorResult("provider tool: malformed event");
+      }
+      if (event === "result") {
+        return isRecord(parsed) && Array.isArray(parsed.content)
+          ? (parsed as CallToolResult)
+          : errorResult("provider tool: malformed result");
+      }
+      const code = isRecord(parsed) ? String(parsed.code ?? "error") : "error";
+      const message = isRecord(parsed) ? String(parsed.message ?? "") : "";
+      return errorResult(`provider tool ${code}: ${message}`);
+    }
+  };
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return take();
+    buffer += decoder.decode(value, { stream: true });
+    const found = take();
+    if (found !== null) {
+      await reader.cancel().catch(() => {});
+      return found;
+    }
+  }
+};
+
+const listedTool = (v: unknown): TUpstreamTool | undefined => {
+  if (!isRecord(v) || typeof v.name !== "string") return undefined;
+  return {
+    name: v.name,
+    ...(typeof v.description === "string"
+      ? { description: v.description }
+      : {}),
+    inputSchema: isRecord(v.input_schema)
+      ? v.input_schema
+      : { type: "object", properties: {} },
+  };
+};
+
+const toolsSignature = (tools: readonly TUpstreamTool[]): string =>
+  JSON.stringify(tools);
+
+type TManager = {
+  readonly upstreams: readonly TUpstream[];
+  /** Re-list every provider; true when any provider's tools changed. */
+  readonly refresh: () => Promise<boolean>;
+};
+
+/** The provider-tool upstreams (one per provider) and their shared refresh. */
+export const createProviderToolsUpstreams = (
+  options: TProviderToolsUpstreamOptions,
+): TManager => {
+  const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
+  const headers = {
+    "content-type": "application/json",
+    authorization: `Bearer ${options.apiKey}`,
+  };
+  const current = new Map<TProviderToolProvider, readonly TUpstreamTool[]>();
+
+  const listAll = async (): Promise<TProviderToolsListResponse | null> => {
+    try {
+      const base = await options.base();
+      const res = await doFetch(new URL("/v1/provider-tools/list", base), {
+        method: "POST",
+        headers,
+        body: "{}",
+        signal: AbortSignal.timeout(
+          options.listTimeoutMs ?? PROVIDER_TOOLS_LIST_BUDGET_MS * 2,
+        ),
+      });
+      if (!res.ok) return null;
+      const json: unknown = await res.json();
+      return isRecord(json) && Array.isArray(json.providers)
+        ? (json as TProviderToolsListResponse)
+        : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const refresh = async (): Promise<boolean> => {
+    const listing = await listAll();
+    // A failed read keeps what is listed now: a flaky gateway never empties
+    // the tools out from under a running agent.
+    if (listing === null) return false;
+    let changed = false;
+    for (const provider of PROVIDER_TOOL_PROVIDERS) {
+      const entry = listing.providers.find((p) => p.provider === provider);
+      if (entry === undefined || entry.status !== "ok") continue;
+      const tools = entry.tools
+        .map(listedTool)
+        .filter(
+          (t): t is TUpstreamTool =>
+            t !== undefined && !isProviderToolDenied(provider, t.name),
+        );
+      if (
+        toolsSignature(tools) !== toolsSignature(current.get(provider) ?? [])
+      ) {
+        current.set(provider, tools);
+        changed = true;
+      }
+    }
+    return changed;
+  };
+
+  const upstreamFor = (provider: TProviderToolProvider): TUpstream => ({
+    id: provider,
+    get tools(): readonly TUpstreamTool[] {
+      return current.get(provider) ?? [];
+    },
+    listed: true,
+    refresh,
+    call: async (name, args): Promise<CallToolResult> => {
+      if (isProviderToolDenied(provider, name)) {
+        return errorResult(`${provider}: ${name} is never offered remotely`);
+      }
+      try {
+        const base = await options.base();
+        const res = await doFetch(new URL("/v1/provider-tools/call", base), {
+          method: "POST",
+          headers: { ...headers, accept: "text/event-stream" },
+          body: JSON.stringify({ provider, tool: name, arguments: args }),
+          signal: AbortSignal.timeout(
+            options.callTimeoutMs ?? PROVIDER_TOOL_CLIENT_TIMEOUT_MS,
+          ),
+        });
+        if (
+          res.ok &&
+          (res.headers.get("content-type") ?? "").includes(
+            "text/event-stream",
+          ) &&
+          res.body !== null
+        ) {
+          return (
+            (await readProviderToolSse(res.body)) ??
+            errorResult(`${provider}: the call ended without a result`)
+          );
+        }
+        const text = await res.text();
+        let message = text.slice(0, 300);
+        try {
+          const parsed: unknown = JSON.parse(text);
+          if (isRecord(parsed) && isRecord(parsed.error)) {
+            message = `${String(parsed.error.type ?? res.status)}: ${String(parsed.error.message ?? "")}`;
+          }
+        } catch {
+          // keep the raw text
+        }
+        return errorResult(`${provider}: ${message}`);
+      } catch (err) {
+        return errorResult(
+          `${provider}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    },
+    close: async () => {},
+  });
+
+  return {
+    upstreams: PROVIDER_TOOL_PROVIDERS.map(upstreamFor),
+    refresh,
+  };
+};
+
+export type TProviderToolsRefreshHandle = { readonly stop: () => void };
+
+/**
+ * Keep `onChange` informed: re-list on connect (now), then every
+ * `intervalMs`. `onChange` runs only when a listing changed (the host runs
+ * `syncUpstreams` there, which sends `tools/list_changed`). The timer never
+ * keeps the process alive.
+ */
+export const startProviderToolsRefresh = (
+  manager: Pick<TManager, "refresh">,
+  onChange: () => void,
+  intervalMs: number = PROVIDER_TOOLS_REFRESH_MS,
+): TProviderToolsRefreshHandle => {
+  let stopped = false;
+  const tick = (): void => {
+    void manager.refresh().then((changed) => {
+      if (changed && !stopped) onChange();
+    });
+  };
+  tick();
+  const timer = setInterval(tick, intervalMs);
+  timer.unref?.();
+  return {
+    stop: () => {
+      stopped = true;
+      clearInterval(timer);
+    },
+  };
+};

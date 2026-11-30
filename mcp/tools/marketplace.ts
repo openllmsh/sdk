@@ -18,6 +18,7 @@ import type { TMarketplaceLaunchServer } from "@openllmsh/sdk/protocol";
 import {
   isMarketplaceLaunchServer,
   isUpstreamToolExposed,
+  PROVIDER_TOOL_PROVIDERS,
 } from "@openllmsh/sdk/protocol";
 
 export type { TMarketplaceLaunchServer };
@@ -35,7 +36,15 @@ export type TUpstreamTool = {
 
 export type TUpstream = {
   readonly id: string;
+  /** The tools right now. A dynamic upstream (provider tools) answers from its
+   *  latest listing (a getter), so a re-list is visible without a new object. */
   readonly tools: readonly TUpstreamTool[];
+  /** Every tool of this upstream is listed up front rather than found on
+   *  demand (provider tools: the permission is the opt-in). */
+  readonly listed?: boolean;
+  /** Re-read the upstream's tools; true when they changed. A host that calls
+   *  it then runs `syncUpstreams` so the server sends `tools/list_changed`. */
+  refresh?(): Promise<boolean>;
   call(name: string, args: Record<string, unknown>): Promise<CallToolResult>;
   close(): Promise<void>;
 };
@@ -67,8 +76,9 @@ export const UPSTREAM_TOOL_SEPARATOR = "__";
 export const upstreamToolName = (id: string, tool: string): string =>
   `${id}${UPSTREAM_TOOL_SEPARATOR}${tool}`;
 
-/** Reserved ids — an integration can never shadow the built-in server. */
-const RESERVED = new Set(["openllm"]);
+/** Reserved ids — an integration can never shadow the built-in server, nor
+ *  the provider-tool upstreams (`claude__*`, `codex__*`). */
+const RESERVED = new Set<string>(["openllm", ...PROVIDER_TOOL_PROVIDERS]);
 
 const EMPTY_LAUNCH: TMarketplaceLaunch = { servers: [] };
 

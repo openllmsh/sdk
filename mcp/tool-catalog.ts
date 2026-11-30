@@ -96,6 +96,8 @@ export type TToolCatalog<TResult> = {
   ) => ReadonlyArray<TListedTool>;
   /** Names already in the catalog (listed, deferred, lookup tools). */
   readonly names: () => ReadonlySet<string>;
+  /** Drop tools by name (an upstream's tool went away or changed). */
+  readonly remove: (names: ReadonlyArray<string>) => void;
 };
 
 /**
@@ -152,9 +154,19 @@ export const createToolCatalog = <TResult>(
     ];
   };
 
+  const remove = (names: ReadonlyArray<string>): void => {
+    for (const name of names) {
+      listed.delete(name);
+      sent.delete(name);
+      deferred.delete(name);
+      shortened.delete(name);
+    }
+  };
+
   return {
     listed: () => [...sent.values(), ...lookupTools()],
     add,
+    remove,
     names: () =>
       new Set([
         ...listed.keys(),
@@ -215,8 +227,9 @@ export const upstreamCatalogTools = <TResult>(
         ? {}
         : { annotations: tool.annotations as TToolAnnotations }),
       listed:
-        upstream.id === MEMORY_ENTRY_ID &&
-        !DEFERRED_MEMORY_TOOLS.has(tool.name),
+        upstream.listed === true ||
+        (upstream.id === MEMORY_ENTRY_ID &&
+          !DEFERRED_MEMORY_TOOLS.has(tool.name)),
       run: (args) => run(upstream, tool.name, args),
     }),
   );
