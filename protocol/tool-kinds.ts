@@ -107,21 +107,21 @@ export const TOOL_KINDS = {
       anthropic: ["code_execution"],
       responses: ["code_interpreter"],
     },
-    why: "Always creates a container that lasts: Anthropic keeps it 30 days with files and Python state; OpenAI keeps it until 20 minutes idle, even with `container: auto`.",
+    why: "Always creates a container that lasts: Anthropic keeps it 30 days with files and Python state; OpenAI keeps it until 20 minutes idle, even with `container: auto`. A Responses `shell` with a non-local environment (`container_auto` / `container_reference`) is the same hosted container.",
     evidence:
       "https://docs.anthropic.com/en/docs/agents-and-tools/tool-use/code-execution-tool; https://platform.openai.com/docs/guides/tools-code-interpreter",
   },
   container_ref: {
     scope: "account",
     families: {},
-    why: "Reusing a container id reads state a previous request left behind. Detected from the `container` field, not a tool type.",
+    why: "Reusing a container id reads state a previous request left behind. Detected from the `container` field (or a hosted shell's `environment.container_id`), not a tool type.",
     evidence:
       "https://docs.anthropic.com/en/docs/agents-and-tools/tool-use/code-execution-tool#container-reuse",
   },
   stored_state: {
     scope: "account",
     families: {},
-    why: "`previous_response_id` and `conversation` read responses the vendor stored for 30 days. `store: true` is NOT this kind: it is the separate `wantsStore` flag, normalised, never refused.",
+    why: "`previous_response_id`, `conversation`, `input[]` `item_reference` ids and a stored `prompt` id read responses/templates the vendor stored for 30 days. `store: true` is NOT this kind: it is the separate `wantsStore` flag, normalised, never refused.",
     evidence:
       "https://platform.openai.com/docs/api-reference/responses/create; issue #1120 §1 table",
   },
@@ -135,7 +135,7 @@ export const TOOL_KINDS = {
   skill: {
     scope: "account",
     families: {},
-    why: "Skills are the account's own stored bundles. Detected from `container.skills`.",
+    why: "Skills are the account's own stored bundles. Detected from `container.skills` or a hosted shell's `environment.skills`.",
     evidence:
       "https://docs.anthropic.com/en/docs/agents-and-tools/agent-skills",
   },

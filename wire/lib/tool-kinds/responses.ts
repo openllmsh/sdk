@@ -38,6 +38,33 @@ const scanCodeInterpreter = (
   }
 };
 
+/**
+ * A `shell` tool is the caller's own only in a `local` (or absent)
+ * environment; any other environment type is a vendor-hosted container.
+ */
+const scanShell = (
+  tool: Readonly<Record<string, unknown>>,
+  path: string,
+  collector: TToolKindCollector,
+): void => {
+  const { environment } = tool;
+  if (
+    !isRecord(environment) ||
+    environment.type === "local" ||
+    environment.type === undefined
+  ) {
+    collector.classifyTyped("responses", tool, path, "shell");
+    return;
+  }
+  collector.hit("code_execution_container", path, "shell");
+  if (nonEmptyString(environment.container_id)) {
+    collector.hit("container_ref", `${path}.environment.container_id`, "shell");
+  }
+  if (asArray(environment.skills).length > 0) {
+    collector.hit("skill", `${path}.environment.skills`, "shell");
+  }
+};
+
 const classifyTool = (
   tool: unknown,
   path: string,
@@ -65,6 +92,10 @@ const classifyTool = (
     scanCodeInterpreter(tool, path, collector);
     return;
   }
+  if (type === "shell") {
+    scanShell(tool, path, collector);
+    return;
+  }
   collector.classifyTyped("responses", tool, path, type);
 };
 
@@ -74,6 +105,10 @@ const scanInputItem = (
   collector: TToolKindCollector,
 ): void => {
   if (!isRecord(item)) return;
+  if (item.type === "item_reference" && nonEmptyString(item.id)) {
+    collector.hit("stored_state", path, "item_reference");
+    return;
+  }
   if (item.type === "additional_tools") {
     asArray(item.tools).forEach((tool, index) => {
       classifyTool(tool, `${path}.tools[${index}]`, collector);
@@ -117,6 +152,9 @@ export const decodeResponsesToolKinds = (
     (isRecord(conversation) && nonEmptyString(conversation.id))
   ) {
     collector.hit("stored_state", "conversation", null);
+  }
+  if (isRecord(rawBody.prompt) && nonEmptyString(rawBody.prompt.id)) {
+    collector.hit("stored_state", "prompt", null);
   }
   asArray(rawBody.input).forEach((item, index) => {
     scanInputItem(item, `input[${index}]`, collector);
