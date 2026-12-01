@@ -242,12 +242,16 @@ export const stripToolKinds = (
   for (const hit of hits) {
     if (isTopLevelOption(hit)) delete body[hit.path];
   }
+  const hadTools = body.tools !== undefined;
   for (const key of ["tools", "mcp_servers"] as const) {
     if (Array.isArray(body[key]) && body[key].length === 0) delete body[key];
   }
   if (body.tool_choice !== undefined) {
+    // A choice can also point into `additional_tools` / `tool_addition`, so it
+    // is judged against what was removed; it is dropped outright only when this
+    // strip emptied the `tools` array it would have chosen from.
     const next =
-      body.tools === undefined
+      hadTools && body.tools === undefined
         ? undefined
         : choiceAfterRemoval(body.tool_choice, removedTools);
     if (next === undefined) delete body.tool_choice;
