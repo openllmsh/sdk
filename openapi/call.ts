@@ -12,6 +12,8 @@ import type { TApiOperation } from "./operations";
 export type THttpClientOptions = {
   readonly fetch?: (input: string, init?: RequestInit) => Promise<Response>;
   readonly timeoutMs?: number;
+  /** Cancels the request with the caller (e.g. its HTTP request aborting). */
+  readonly signal?: AbortSignal;
 };
 
 export type TSdkConfig = {
@@ -137,7 +139,10 @@ const sendOperation = async (
     ...(op.hasBody && args.body !== undefined
       ? { body: JSON.stringify(args.body) }
       : {}),
-    signal: AbortSignal.timeout(options.timeoutMs ?? REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.any([
+      AbortSignal.timeout(options.timeoutMs ?? REQUEST_TIMEOUT_MS),
+      ...(options.signal !== undefined ? [options.signal] : []),
+    ]),
   };
   const res = await (options.fetch ?? fetch)(url, init);
   const ct = res.headers.get("content-type") ?? "";
