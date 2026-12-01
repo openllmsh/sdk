@@ -114,12 +114,19 @@ export const callExternalOperation = async (
   args: Record<string, unknown>,
   options: THttpClientOptions = {},
 ): Promise<TSdkResponse> => {
-  const base = api.baseUrl.endsWith("/") ? api.baseUrl : `${api.baseUrl}/`;
-  const url = buildOperationUrl(
-    new URL(fillPath(op, args).replace(/^\//, ""), base),
-    op,
-    args,
+  const base = new URL(
+    api.baseUrl.endsWith("/") ? api.baseUrl : `${api.baseUrl}/`,
   );
+  const target = new URL(fillPath(op, args).replace(/^\/+/, ""), base);
+  // The path comes from a vendor spec: an absolute URL, a scheme-relative
+  // one or dot segments must never carry the credential headers elsewhere.
+  if (
+    target.origin !== base.origin ||
+    !target.pathname.startsWith(base.pathname)
+  ) {
+    throw new Error(`operation path "${op.path}" leaves the API base`);
+  }
+  const url = buildOperationUrl(target, op, args);
   return sendOperation(url, op, args, api.headers, options);
 };
 
