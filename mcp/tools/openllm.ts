@@ -5,8 +5,9 @@
  *   - `openllmToolDefsAll` — every operation (browser chat + execution).
  *   - `openllmToolDefs`    — the MCP-listed subset (`isMcpExposed`), trimmed
  *                            to cut agent context bloat.
- * Execution (`byToolName` / `handleOpenllmTool`) always covers the FULL set,
- * so trimming ListTools never makes an operation uncallable. Mutating
+ * Execution (`byToolName` / `handleOpenllmTool`) covers every agent
+ * operation, so trimming ListTools never makes one uncallable; host-driven
+ * plumbing (`HOST_DRIVEN_PATHS`) is not an agent operation at all. Mutating
  * operations (post/put/patch/delete) carry explicit consent copy in their
  * descriptions.
  */
@@ -258,7 +259,8 @@ const HOST_DRIVEN_PATHS: ReadonlySet<string> = new Set([
 ]);
 
 const AGENT_OPERATIONS: ReadonlyArray<TApiOperation> = API_OPERATIONS.filter(
-  (op) => !AGENT_FORBIDDEN_PATHS.has(op.path) && !HOST_DRIVEN_PATHS.has(op.path),
+  (op) =>
+    !AGENT_FORBIDDEN_PATHS.has(op.path) && !HOST_DRIVEN_PATHS.has(op.path),
 );
 
 const byToolName = new Map<string, TApiOperation>(
