@@ -80,18 +80,20 @@ export const beginHostUpstreams = (
   const providerTools = Promise.all([
     options.permissions,
     options.providerToolsEnabled ?? true,
-  ]).then(([permissions, enabled]): TProviderToolsManager | undefined =>
-    enabled &&
-    allowedScopes(
-      "owner",
-      permissions === undefined ? null : { permissions },
-    ).includes("account")
-      ? createProviderToolsUpstreams({
-          base: options.providerToolsBase ?? (() => options.baseUrl),
-          apiKey: options.apiKey,
-        })
-      : undefined,
-  );
+  ])
+    .then(([permissions, enabled]): TProviderToolsManager | undefined =>
+      enabled &&
+      allowedScopes(
+        "owner",
+        permissions === undefined ? null : { permissions },
+      ).includes("account")
+        ? createProviderToolsUpstreams({
+            base: options.providerToolsBase ?? (() => options.baseUrl),
+            apiKey: options.apiKey,
+          })
+        : undefined,
+    )
+    .catch((): undefined => undefined);
   const loadUpstreams = (): Promise<readonly TUpstream[]> =>
     Promise.all([
       load.marketplacePromise.then(
