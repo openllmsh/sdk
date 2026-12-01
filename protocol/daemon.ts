@@ -28,6 +28,7 @@ import {
   ProviderModelList,
   SubscriptionMeter,
 } from "./models";
+import { PermissionClaimConsumer } from "./permission-claim";
 import {
   DaemonProviderObservation,
   DaemonProviderReasonCode,
@@ -1470,7 +1471,7 @@ export const PermissionClaimRequest = S.Struct({
   /** The serving device's API key id. Must be one of the caller's own. */
   device_key_id: S.String.check(S.isMinLength(1), S.isMaxLength(128)),
   /** Who presents the claim at the device. */
-  consumer: S.Literals(["browser", "daemon", "loopback"]),
+  consumer: PermissionClaimConsumer,
 });
 export type TPermissionClaimRequest = S.Schema.Type<
   typeof PermissionClaimRequest

@@ -255,6 +255,13 @@ export const isolateThenEnable = (
   served: ReadonlyArray<TToolKind>,
 ): TAdapterRequest => {
   const isolated = adapter.isolate(scopes);
+  // Fail closed: a base of another form would reach `enable` without the
+  // isolation applied.
+  if (base.form !== isolated.form) {
+    throw new Error(
+      `isolateThenEnable: base form "${base.form}" does not match isolate form "${isolated.form}"`,
+    );
+  }
   const merged: TAdapterRequest =
     base.form === "runtime" && isolated.form === "runtime"
       ? { form: "runtime", config: { ...base.config, ...isolated.config } }
