@@ -105,7 +105,13 @@ const scanInputItem = (
   collector: TToolKindCollector,
 ): void => {
   if (!isRecord(item)) return;
-  if (item.type === "item_reference" && nonEmptyString(item.id)) {
+  // A reference may omit `type`; an ordinary message never lacks role/content.
+  const isReference =
+    item.type === "item_reference" ||
+    (item.type === undefined &&
+      item.role === undefined &&
+      item.content === undefined);
+  if (isReference && nonEmptyString(item.id)) {
     collector.hit("stored_state", path, "item_reference");
     return;
   }
@@ -116,10 +122,13 @@ const scanInputItem = (
     return;
   }
   const scanParts = (parts: unknown, key: "content" | "output"): void => {
-    asArray(parts).forEach((part, index) => {
+    // `computer_call_output.output` is one screenshot object, not an array.
+    (isRecord(parts) ? [parts] : asArray(parts)).forEach((part, index) => {
       if (!isRecord(part)) return;
       if (
-        (part.type === "input_file" || part.type === "input_image") &&
+        (part.type === "input_file" ||
+          part.type === "input_image" ||
+          part.type === "computer_screenshot") &&
         nonEmptyString(part.file_id)
       ) {
         collector.hit(
