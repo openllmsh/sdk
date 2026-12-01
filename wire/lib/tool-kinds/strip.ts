@@ -262,7 +262,7 @@ export const stripToolKinds = (
  * the hop may not honour is never refused. A hop whose provider can store gets
  * an explicit `store: false`; every other hop gets the field OMITTED
  * (`omit: true`), so an OpenAI-compatible backend that rejects unknown fields
- * is not newly sent `store`. Only a literal `true` is touched; every other
+ * is not newly sent `store`. A literal `true` is rewritten, and an explicit `false` is omitted for a hop that cannot store; every other
  * field, and a body without it, is returned as is (same object), so a
  * byte-verbatim route stays verbatim.
  */
@@ -276,6 +276,18 @@ export const forceStoreOff = (
     Array.isArray(rawBody) ||
     (rawBody as { store?: unknown }).store !== true
   ) {
+    // An explicit `store: false` stays for a hop that can store (the upstream
+    // default would store) and is omitted for one that cannot.
+    if (
+      options.omit &&
+      rawBody !== null &&
+      typeof rawBody === "object" &&
+      !Array.isArray(rawBody) &&
+      (rawBody as { store?: unknown }).store === false
+    ) {
+      const { store: _store, ...rest } = rawBody as Record<string, unknown>;
+      return { body: rest, rewritten: true };
+    }
     return { body: rawBody, rewritten: false };
   }
   if (options.omit) {

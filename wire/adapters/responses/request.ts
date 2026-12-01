@@ -385,7 +385,7 @@ export const fromResponsesRequest = (
     // `store: true` rides to the dispatch, which keeps it only for a key that
     // may use the provider account on a hop that can store (an API-key OpenAI
     // or xAI hop) and rewrites it to false everywhere else.
-    ...(req.store === true ? { store: true } : {}),
+    ...(typeof req.store === "boolean" ? { store: req.store } : {}),
     ...(req.parallel_tool_calls != null
       ? { parallel_tool_calls: req.parallel_tool_calls }
       : {}),

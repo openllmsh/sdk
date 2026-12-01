@@ -118,6 +118,11 @@ export const ProviderToolsProviderListing = S.Struct({
    * email. Absent when the provider is unavailable.
    */
   accounts: S.optional(S.Array(AccountHash)),
+  /**
+   * The `account_hash` this listing was made with. A caller sends it back as
+   * `account` on every call so the tools it was shown run on that account.
+   */
+  account: S.optional(AccountHash),
   error: S.optional(ProviderToolErrorCode),
 });
 export type TProviderToolsProviderListing = S.Schema.Type<

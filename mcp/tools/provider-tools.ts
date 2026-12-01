@@ -192,6 +192,7 @@ export const createProviderToolsUpstreams = (
     authorization: `Bearer ${options.apiKey}`,
   };
   const current = new Map<TProviderToolProvider, readonly TUpstreamTool[]>();
+  const listedAccounts = new Map<TProviderToolProvider, string>();
 
   type TListOutcome =
     | { readonly kind: "ok"; readonly listing: TProviderToolsListResponse }
@@ -238,6 +239,10 @@ export const createProviderToolsUpstreams = (
       // Refused, or absent from a successful listing (policy-filtered): the
       // provider offers nothing. A present entry that is not ok keeps its tools.
       if (entry !== undefined && entry.status !== "ok") continue;
+      // The listing's account pins every later call: a tool name must never
+      // resolve to another account's data on a different device.
+      if (entry?.account === undefined) listedAccounts.delete(provider);
+      else listedAccounts.set(provider, entry.account);
       const tools =
         entry === undefined
           ? []
@@ -273,7 +278,14 @@ export const createProviderToolsUpstreams = (
         const res = await doFetch(new URL("/v1/provider-tools/call", base), {
           method: "POST",
           headers: { ...headers, accept: "text/event-stream" },
-          body: JSON.stringify({ provider, tool: name, arguments: args }),
+          body: JSON.stringify({
+            provider,
+            tool: name,
+            arguments: args,
+            ...(listedAccounts.has(provider)
+              ? { account: listedAccounts.get(provider) }
+              : {}),
+          }),
           signal: AbortSignal.timeout(
             options.callTimeoutMs ?? PROVIDER_TOOL_CLIENT_TIMEOUT_MS,
           ),
