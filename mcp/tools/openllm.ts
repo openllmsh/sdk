@@ -247,8 +247,18 @@ const AGENT_FORBIDDEN_PATHS: ReadonlySet<string> = new Set([
   "/cli/auth/{id}/view",
 ]);
 
+/** Plumbing a host drives itself, never an agent tool: provider tools reach
+ *  agents one by one (`claude__Artifact`, …) through `./provider-tools`,
+ *  compacted and found on demand like any upstream tool. The raw list would
+ *  pour every provider's full schemas into one result (cut mid-listing by the
+ *  result cap), and the raw call would bypass that per-tool surface. */
+const HOST_DRIVEN_PATHS: ReadonlySet<string> = new Set([
+  "/v1/provider-tools/list",
+  "/v1/provider-tools/call",
+]);
+
 const AGENT_OPERATIONS: ReadonlyArray<TApiOperation> = API_OPERATIONS.filter(
-  (op) => !AGENT_FORBIDDEN_PATHS.has(op.path),
+  (op) => !AGENT_FORBIDDEN_PATHS.has(op.path) && !HOST_DRIVEN_PATHS.has(op.path),
 );
 
 const byToolName = new Map<string, TApiOperation>(
