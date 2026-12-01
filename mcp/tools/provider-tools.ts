@@ -229,16 +229,19 @@ export const createProviderToolsUpstreams = (
     }
   };
 
-  // Each refresh takes a ticket before listing; only the newest one commits,
-  // so a slow older listing never overwrites a newer one.
+  // Each refresh takes a ticket before listing; a listing commits unless a
+  // newer one already has, so a slow older listing never overwrites a newer
+  // one, yet a newer refresh that failed transiently never discards it.
   let refreshGeneration = 0;
+  let committedGeneration = 0;
   const refresh = async (): Promise<boolean> => {
     const generation = ++refreshGeneration;
     const outcome = await listAll();
-    if (generation !== refreshGeneration) return false;
     // A transient failure (network, 5xx) keeps what is listed now: a flaky
     // gateway never empties the tools out from under a running agent.
     if (outcome.kind === "transient") return false;
+    if (generation < committedGeneration) return false;
+    committedGeneration = generation;
     let changed = false;
     for (const provider of PROVIDER_TOOL_PROVIDERS) {
       const entry =
