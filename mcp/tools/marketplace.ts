@@ -455,6 +455,12 @@ export const mcpSafeToolName = (
   if (rewritten.length <= MCP_NAME_MAX && !taken.has(rewritten)) {
     return rewritten;
   }
+  return hashedToolName(canonical);
+};
+
+/** The rewritten name with a hash of the canonical one appended. */
+const hashedToolName = (canonical: string): string => {
+  const rewritten = canonical.replace(/[^a-zA-Z0-9_-]/g, "_");
   const suffix = `_${shortHash(canonical)}`;
   return `${rewritten.slice(0, MCP_NAME_MAX - suffix.length)}${suffix}`;
 };
@@ -464,11 +470,20 @@ export const upstreamToolEntries = (
   options: TUpstreamToolEntriesOptions = {},
 ): readonly TUpstreamToolEntry[] => {
   const registered = new Set(options.alreadyRegistered ?? []);
+  // Names that a REWRITE took (`a.b` -> `a_b`). A later tool really named
+  // `a_b` is not a duplicate of it: it keeps its place under a hashed name.
+  const rewrittenNames = new Set<string>();
   const out: TUpstreamToolEntry[] = [];
   for (const upstream of upstreams) {
     for (const tool of upstream.tools) {
       const canonical = upstreamToolName(upstream.id, tool.name);
-      const name = mcpSafeToolName(canonical, registered);
+      const name =
+        rewrittenNames.has(canonical) && MCP_TOOL_NAME.test(canonical)
+          ? hashedToolName(canonical)
+          : mcpSafeToolName(canonical, registered);
+      if (name !== canonical && !MCP_TOOL_NAME.test(canonical)) {
+        rewrittenNames.add(name);
+      }
       if (registered.has(name)) {
         options.onDuplicate?.(name);
         continue;

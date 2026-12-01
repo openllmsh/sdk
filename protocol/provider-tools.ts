@@ -34,6 +34,9 @@ export const PROVIDER_TOOL_SUBSCRIPTION_PROVIDER: Readonly<
 /** A call request body is at most 2 MiB (bytes), checked before parsing. */
 export const PROVIDER_TOOL_CALL_MAX_BYTES = 2 * 1024 * 1024;
 
+/** A call's serialized result is at most 16 MiB (bytes), else an error event. */
+export const PROVIDER_TOOL_RESULT_MAX_BYTES = 16 * 1024 * 1024;
+
 /** `: keepalive` cadence of the SSE response, and the ceilings around it. */
 export const PROVIDER_TOOL_KEEPALIVE_MS = 15_000;
 /** The cloud route aborts here (`maxDuration` is 300 s). */
