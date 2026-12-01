@@ -75,6 +75,10 @@ export type TCatalogTool<TResult> = TLookupEntry & {
   readonly listed: boolean;
   /** Other names the lookup call accepts for this tool (the vendor's own). */
   readonly aliases?: ReadonlyArray<string>;
+  /** A listed upstream tool the lookup call may still run (models find a
+   *  provider tool, then call it through the lookup). Core listed tools are
+   *  called directly, never through the lookup. */
+  readonly lookupCallable?: boolean;
   readonly run: (args: Record<string, unknown>) => Promise<TResult>;
 };
 
@@ -121,7 +125,11 @@ export const createToolCatalog = <TResult>(
   /** Everything the lookup call may run: deferred, shortened or aliased. */
   const lookupCallable = (name: string): boolean => {
     const n = resolve(name);
-    return deferred.has(n) || shortened.has(n) || listed.has(n);
+    return (
+      deferred.has(n) ||
+      shortened.has(n) ||
+      listed.get(n)?.lookupCallable === true
+    );
   };
 
   const add = (
@@ -242,6 +250,7 @@ export const upstreamCatalogTools = <TResult>(
       ...(tool.annotations === undefined
         ? {}
         : { annotations: tool.annotations as TToolAnnotations }),
+      ...(upstream.listed === true ? { lookupCallable: true } : {}),
       listed:
         upstream.listed === true ||
         (upstream.id === MEMORY_ENTRY_ID &&
