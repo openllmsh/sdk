@@ -49,11 +49,6 @@ const searchRecord = (
 ): TProviderToolRecord | null => {
   const query = stringOf(asObject(use.input)?.query);
   if (query === undefined) return null;
-  // Anthropic does not bill (or count in `web_search_requests`) a search whose
-  // result is a `web_search_tool_result_error`, so it is no record.
-  if (asObject(result.content)?.type === "web_search_tool_result_error") {
-    return null;
-  }
   const items = Array.isArray(result.content) ? result.content : [];
   const results = items.flatMap(
     (item): Array<{ url: string; title?: string }> => {
@@ -115,6 +110,11 @@ export const serverToolRecordOf = (
 ): TProviderToolRecord | null => {
   const result = asObject(resultBlock);
   if (result === undefined) return null;
+  // Anthropic does not bill (or count) a server tool whose result content is
+  // an error object (`web_search_tool_result_error`, `web_fetch_tool_error`,
+  // `code_execution_tool_result_error`, ...), so it is no record.
+  const contentType = stringOf(asObject(result.content)?.type);
+  if (contentType !== undefined && contentType.endsWith("_error")) return null;
   switch (`${use.name}:${stringOf(result.type)}`) {
     case "web_search:web_search_tool_result":
       return searchRecord(use, result);

@@ -229,8 +229,13 @@ export const createProviderToolsUpstreams = (
     }
   };
 
+  // Each refresh takes a ticket before listing; only the newest one commits,
+  // so a slow older listing never overwrites a newer one.
+  let refreshGeneration = 0;
   const refresh = async (): Promise<boolean> => {
+    const generation = ++refreshGeneration;
     const outcome = await listAll();
+    if (generation !== refreshGeneration) return false;
     // A transient failure (network, 5xx) keeps what is listed now: a flaky
     // gateway never empties the tools out from under a running agent.
     if (outcome.kind === "transient") return false;
