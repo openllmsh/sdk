@@ -157,8 +157,12 @@ const cleanSchema = (value: unknown): unknown => {
   return value;
 };
 
+/** The call route's `<tool>` grammar: a name outside it could never be called. */
+const CALLABLE_TOOL_NAME = /^[A-Za-z0-9_.-]{1,128}$/;
+
 const listedTool = (v: unknown): TUpstreamTool | undefined => {
   if (!isRecord(v) || typeof v.name !== "string") return undefined;
+  if (!CALLABLE_TOOL_NAME.test(v.name)) return undefined;
   // Only name, description and inputSchema go on: never `_meta`, icons,
   // outputSchema or anything else the vendor listing carried.
   const schema = isRecord(v.input_schema)
@@ -239,6 +243,7 @@ export const createProviderToolsUpstreams = (
       // Refused, or absent from a successful listing (policy-filtered): the
       // provider offers nothing. A present entry that is not ok keeps its tools.
       if (entry !== undefined && entry.status !== "ok") continue;
+      if (entry !== undefined && !Array.isArray(entry.tools)) continue;
       // The listing's account pins every later call: a tool name must never
       // resolve to another account's data on a different device.
       if (entry?.account === undefined) listedAccounts.delete(provider);
@@ -246,12 +251,13 @@ export const createProviderToolsUpstreams = (
       const tools =
         entry === undefined
           ? []
-          : entry.tools
-              .map(listedTool)
-              .filter(
-                (t): t is TUpstreamTool =>
-                  t !== undefined && !isProviderToolDenied(provider, t.name),
-              );
+          : entry.tools.map(listedTool).filter(
+              (t, at, all): t is TUpstreamTool =>
+                t !== undefined &&
+                !isProviderToolDenied(provider, t.name) &&
+                // A repeated name keeps its first entry.
+                all.findIndex((o) => o?.name === t.name) === at,
+            );
       if (
         toolsSignature(tools) !== toolsSignature(current.get(provider) ?? [])
       ) {
