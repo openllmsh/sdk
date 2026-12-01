@@ -479,19 +479,18 @@ export const upstreamToolEntries = (
       if (MCP_TOOL_NAME.test(canonical)) reserved.add(canonical);
     }
   }
+  // Names no rewrite may take: every reserved and every assigned name, kept in
+  // one set (not rebuilt per tool) and grown as names are accepted.
+  const blocked = new Set<string>([...registered, ...reserved]);
   const out: TUpstreamToolEntry[] = [];
   for (const upstream of upstreams) {
     for (const tool of upstream.tools) {
       const canonical = upstreamToolName(upstream.id, tool.name);
       let name = MCP_TOOL_NAME.test(canonical)
         ? canonical
-        : mcpSafeToolName(canonical, new Set([...registered, ...reserved]));
+        : mcpSafeToolName(canonical, blocked);
       // A hashed name can still meet a reserved or taken one: step a counter.
-      for (
-        let n = 2;
-        name !== canonical && (registered.has(name) || reserved.has(name));
-        n++
-      ) {
+      for (let n = 2; name !== canonical && blocked.has(name); n++) {
         const suffix = `_${n}`;
         const base = hashedToolName(canonical);
         name = `${base.slice(0, MCP_NAME_MAX - suffix.length)}${suffix}`;
@@ -501,6 +500,7 @@ export const upstreamToolEntries = (
         continue;
       }
       registered.add(name);
+      blocked.add(name);
       out.push({
         name,
         ...(name === canonical ? {} : { canonicalName: canonical }),
