@@ -52,6 +52,11 @@ const fillPath = (op: TApiOperation, args: Record<string, unknown>): string => {
     if (v === undefined || v === null || String(v).length === 0) {
       throw new Error(`missing required path parameter "${p}"`);
     }
+    // URL parsing collapses dot segments, which would move the request off
+    // the operation's path.
+    if (String(v) === "." || String(v) === "..") {
+      throw new Error(`invalid path parameter "${p}"`);
+    }
     path = path.replace(`{${p}}`, encodeURIComponent(String(v)));
   }
   return path;
