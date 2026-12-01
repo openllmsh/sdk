@@ -121,7 +121,10 @@ export const createToolCatalog = <TResult>(
   const shortened = new Map<string, TLookupEntry>();
   /** Alias (a vendor's canonical name) → the tool's callable name. */
   const aliasOf = new Map<string, string>();
-  const resolve = (name: string): string => aliasOf.get(name) ?? name;
+  // An exact callable name wins over an alias: a vendor's `a.b` aliased to
+  // `a_b` must never shadow a real tool named `a_b`.
+  const resolve = (name: string): string =>
+    listed.has(name) || deferred.has(name) ? name : (aliasOf.get(name) ?? name);
   /** Everything the lookup call may run: deferred, shortened or aliased. */
   const lookupCallable = (name: string): boolean => {
     const n = resolve(name);
