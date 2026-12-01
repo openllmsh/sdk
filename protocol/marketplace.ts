@@ -134,6 +134,9 @@ export const MarketplaceSearch = S.Struct({
   tool: S.String,
   query_arg: S.String,
   max_results_arg: S.optional(S.String),
+  /** The tool's own range for `max_results_arg`; requests are clamped to it. */
+  max_results_min: S.optional(S.Number),
+  max_results_max: S.optional(S.Number),
   country_arg: S.optional(S.String),
   results: S.Struct({
     /** Dot path to the rows array inside the tool's structured output. */
