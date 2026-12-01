@@ -80,19 +80,23 @@ const scanInputItem = (
     });
     return;
   }
-  asArray(item.content).forEach((part, index) => {
-    if (!isRecord(part)) return;
-    if (
-      (part.type === "input_file" || part.type === "input_image") &&
-      nonEmptyString(part.file_id)
-    ) {
-      collector.hit(
-        "file_ref",
-        `${path}.content[${index}]`,
-        asString(part.type),
-      );
-    }
-  });
+  const scanParts = (parts: unknown, key: "content" | "output"): void => {
+    asArray(parts).forEach((part, index) => {
+      if (!isRecord(part)) return;
+      if (
+        (part.type === "input_file" || part.type === "input_image") &&
+        nonEmptyString(part.file_id)
+      ) {
+        collector.hit(
+          "file_ref",
+          `${path}.${key}[${index}]`,
+          asString(part.type),
+        );
+      }
+    });
+  };
+  scanParts(item.content, "content");
+  scanParts(item.output, "output");
 };
 
 export const decodeResponsesToolKinds = (
