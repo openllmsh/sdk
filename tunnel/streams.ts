@@ -47,7 +47,7 @@ import {
 import type { TMuxChannel, TMuxStream } from "./mux";
 import type { TNoiseStaticKey } from "./secure";
 import { secureMuxStream } from "./secure";
-import { StreamResetError } from "./stream-reset-error";
+import { isStreamResetError, StreamResetError } from "./stream-reset-error";
 
 /** Domain prefix of the Noise prologue for an agent stream on the relay mux. */
 export const AGENT_SECURE_PROLOGUE_INFO = "openllm-agent-secure-v1";
@@ -223,7 +223,24 @@ const bodyFromStream = (
   stream: TMuxStream,
   onReset?: () => void,
   resetOnCancel = true,
-): ReadableStream<Uint8Array> => {
+): ReadableStream<Uint8Array> =>
+  discardableBodyFromStream(stream, onReset, resetOnCancel).body;
+
+/**
+ * {@link bodyFromStream} plus `discardRest`: stop delivering and hand back
+ * receive credit for every byte, read or not, so the peer can finish sending
+ * and END. A serving end that answered without reading its whole request
+ * calls it, or the stream could never retire on either end.
+ */
+const discardableBodyFromStream = (
+  stream: TMuxStream,
+  onReset?: () => void,
+  resetOnCancel = true,
+): {
+  readonly body: ReadableStream<Uint8Array>;
+  readonly discardRest: () => void;
+} => {
+  let discarding = false;
   let offData: (() => void) | undefined;
   let offEnd: (() => void) | undefined;
   let offReset: (() => void) | undefined;
@@ -241,10 +258,12 @@ const bodyFromStream = (
     offEnd = undefined;
     offReset = undefined;
   };
-  return new ReadableStream<Uint8Array>({
+  const body = new ReadableStream<Uint8Array>({
     start(nextController) {
       controller = nextController;
       offData = stream.onData((bytes) => {
+        // Discarding: drop the bytes and let the mux return their credit.
+        if (discarding) return undefined;
         const nextQueued = queuedBytes + bytes.byteLength;
         // Defer credit only once the soft buffer would be exceeded — otherwise
         // auto-consume so WINDOW returns without waiting on downstream pull lag.
@@ -271,12 +290,24 @@ const bodyFromStream = (
       if (item.deferred) stream.consume(item.bytes);
     },
     cancel() {
-      cleanup();
       if (resetOnCancel) {
+        cleanup();
         stream.reset(streamReset("peer_gone", "consumer cancelled"));
+        return;
       }
+      // Keep listening so the rest of the body is discarded, not stalled.
+      discardRest();
     },
   });
+  const discardRest = (): void => {
+    if (discarding) return;
+    discarding = true;
+    for (const item of delivered.splice(0)) {
+      if (item.deferred) stream.consume(item.bytes);
+    }
+    queuedBytes = 0;
+  };
+  return { body, discardRest };
 };
 
 const pumpBody = async (
@@ -1432,12 +1463,26 @@ export const serveStream =
     }
     const abort = new AbortController();
     const offReset = stream.onReset(() => abort.abort());
-    const body = bodyFromStream(stream, () => abort.abort(), false);
+    const { body, discardRest } = discardableBodyFromStream(
+      stream,
+      () => abort.abort(),
+      false,
+    );
     void options
       .tunnel(open, body, abort.signal)
       .then((response) => sendResponse(stream, response, abort.signal))
-      .catch(() => {
-        if (!abort.signal.aborted) stream.reset(streamReset("dispatch_failed"));
+      // Answered: whatever of the request was not read is discarded so the
+      // consumer can finish its upload and the stream retires.
+      .then(discardRest)
+      .catch((error: unknown) => {
+        if (abort.signal.aborted) return;
+        // A deliberate refusal (`tunnel_busy`, a team `unauthorized`) keeps
+        // its code so the consumer can tell it from a dispatch crash.
+        stream.reset(
+          isStreamResetError(error)
+            ? streamReset(error.code, error.message)
+            : streamReset("dispatch_failed"),
+        );
       })
       .finally(offReset);
   };
