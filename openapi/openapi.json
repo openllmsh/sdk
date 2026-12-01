@@ -15966,16 +15966,6 @@
                                 }
                               ]
                             },
-                            "search_provider": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
                             "context_overflow_strategy": {
                               "anyOf": [
                                 {
@@ -55799,6 +55789,7 @@
                             "enum": [
                               "remote",
                               "hosted",
+                              "openapi",
                               "package",
                               "download"
                             ]
@@ -56037,6 +56028,195 @@
                               "transport"
                             ],
                             "additionalProperties": false
+                          },
+                          "openapi": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "base_url": {
+                                    "type": "string"
+                                  },
+                                  "headers": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "operations": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "method": {
+                                          "type": "string",
+                                          "enum": [
+                                            "get",
+                                            "post",
+                                            "put",
+                                            "patch",
+                                            "delete"
+                                          ]
+                                        },
+                                        "path": {
+                                          "type": "string"
+                                        },
+                                        "summary": {
+                                          "type": "string"
+                                        },
+                                        "tags": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "pathParams": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "queryParams": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "name": {
+                                                "type": "string"
+                                              },
+                                              "required": {
+                                                "type": "boolean"
+                                              }
+                                            },
+                                            "required": [
+                                              "name",
+                                              "required"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "hasBody": {
+                                          "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "method",
+                                        "path",
+                                        "summary",
+                                        "tags",
+                                        "pathParams",
+                                        "queryParams",
+                                        "hasBody"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "base_url",
+                                  "operations"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "search": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string"
+                                  },
+                                  "query_arg": {
+                                    "type": "string"
+                                  },
+                                  "max_results_arg": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "country_arg": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "results": {
+                                    "type": "object",
+                                    "properties": {
+                                      "path": {
+                                        "type": "string"
+                                      },
+                                      "title": {
+                                        "type": "string"
+                                      },
+                                      "url": {
+                                        "type": "string"
+                                      },
+                                      "snippet": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "page_age": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "path",
+                                      "title",
+                                      "url"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "query_arg",
+                                  "results"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "config": {
                             "anyOf": [
@@ -79990,9 +80170,6 @@
                         "additionalProperties": false
                       }
                     },
-                    "search_provider": {
-                      "type": "string"
-                    },
                     "default_tier_chains": {
                       "anyOf": [
                         {
@@ -80052,8 +80229,7 @@
                     "privacy_url",
                     "required_provider_terms",
                     "default_aliases",
-                    "model_catalog",
-                    "search_provider"
+                    "model_catalog"
                   ],
                   "additionalProperties": false
                 }

@@ -149,7 +149,8 @@ const descriptionFor = (op: TApiOperation): string => {
   return `${base}${wire}${consent}${media}`;
 };
 
-const inputSchemaFor = (op: TApiOperation): Record<string, unknown> => {
+/** JSON Schema for an operation's tool arguments (path, query, body). */
+export const inputSchemaFor = (op: TApiOperation): Record<string, unknown> => {
   const properties: Record<string, unknown> = {};
   const required: string[] = [];
   for (const p of op.pathParams) {

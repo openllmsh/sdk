@@ -4,6 +4,7 @@
 
 export {
   handleOpenllmTool,
+  inputSchemaFor,
   isFreeTierOnlyTool,
   isMcpListedTool,
   isMediaOptionalModelTool,

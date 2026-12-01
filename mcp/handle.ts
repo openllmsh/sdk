@@ -9,6 +9,7 @@ export {
 } from "./tools/model-priority";
 export {
   handleOpenllmTool,
+  inputSchemaFor,
   isFreeTierOnlyTool,
   isMcpListedTool,
   isMediaOptionalModelTool,

@@ -140,7 +140,6 @@ export const USAGE_ALERT_DEFAULT_THRESHOLD_PCT: TUsageAlertThresholdPct = 80;
 
 export const ExtraConfig = S.Struct({
   model_settings: S.optional(ModelSettingsOverrides),
-  search_provider: S.optional(S.String),
   context_overflow_strategy: S.optional(ContextOverflowStrategy),
   custom_apis: S.optional(S.Array(CustomApiCatalogEntry)),
   notification_prefs: S.optional(
@@ -256,7 +255,6 @@ export const GlobalConfig = S.Struct({
   required_provider_terms: S.Array(RequiredProviderTerm),
   default_aliases: S.Record(S.String, S.String),
   model_catalog: S.Array(ExtendedModel),
-  search_provider: S.String,
   default_tier_chains: S.optional(DefaultTierChains),
 });
 export type TGlobalConfig = S.Schema.Type<typeof GlobalConfig>;

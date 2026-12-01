@@ -9,11 +9,14 @@ import * as Result from "effect/Result";
  * `kind` is transport only:
  * - `remote` — vendor MCP over HTTP (BYOK and/or included host-key proxy)
  * - `hosted` — MCP served by OpenLLM at `/api/marketplace/mcp/<id>`
+ * - `openapi` — a vendor REST API described as operations; OpenLLM serves them
+ *   as MCP tools at `/api/marketplace/mcp/<id>` with the user's BYOK secret
  * - `package` / `download` — reserved for the daemon pipeline
  */
 export const MarketplaceEntryKind = S.Literals([
   "remote",
   "hosted",
+  "openapi",
   "package",
   "download",
 ]);
@@ -89,6 +92,60 @@ export type TMarketplaceIncludedUsage = S.Schema.Type<
   typeof MarketplaceIncludedUsage
 >;
 
+/**
+ * One REST operation of an `openapi` entry — the same shape as the generated
+ * OpenLLM operations table (`TApiOperation`), so one tool builder serves both.
+ * `path` is joined onto `openapi.base_url`.
+ */
+export const MarketplaceOpenApiOperation = S.Struct({
+  /** Becomes the MCP tool name (`[a-zA-Z0-9_-]+`). */
+  id: S.String.check(S.isPattern(/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/)),
+  method: S.Literals(["get", "post", "put", "patch", "delete"]),
+  path: S.String,
+  summary: S.String,
+  tags: S.Array(S.String),
+  pathParams: S.Array(S.String),
+  queryParams: S.Array(S.Struct({ name: S.String, required: S.Boolean })),
+  hasBody: S.Boolean,
+});
+export type TMarketplaceOpenApiOperation = S.Schema.Type<
+  typeof MarketplaceOpenApiOperation
+>;
+
+/**
+ * REST description behind an `openapi` entry. `headers` may hold
+ * `{{secret:<key>}}` / `{{config:<key>}}` placeholders, filled per request
+ * from the user's sealed install exactly like a remote entry's MCP headers.
+ */
+export const MarketplaceOpenApi = S.Struct({
+  base_url: S.String,
+  headers: S.optional(S.Record(S.String, S.String)),
+  operations: S.Array(MarketplaceOpenApiOperation),
+});
+export type TMarketplaceOpenApi = S.Schema.Type<typeof MarketplaceOpenApi>;
+
+/**
+ * How `/v1/search` uses an entry: which MCP tool to call, how the request maps
+ * onto its arguments and where the result rows sit in the tool's output.
+ * Entries that carry this form the ordered search fallback list (catalog
+ * order).
+ */
+export const MarketplaceSearch = S.Struct({
+  tool: S.String,
+  query_arg: S.String,
+  max_results_arg: S.optional(S.String),
+  country_arg: S.optional(S.String),
+  results: S.Struct({
+    /** Dot path to the rows array inside the tool's structured output. */
+    path: S.String,
+    title: S.String,
+    url: S.String,
+    snippet: S.optional(S.String),
+    page_age: S.optional(S.String),
+  }),
+});
+export type TMarketplaceSearch = S.Schema.Type<typeof MarketplaceSearch>;
+
 export const MarketplaceEntry = S.Struct({
   /** Becomes the client's MCP server name — must not shadow `openllm`. */
   id: S.String.check(S.isPattern(/^[a-z][a-z0-9-]{1,47}$/)),
@@ -126,6 +183,10 @@ export const MarketplaceEntry = S.Struct({
    * path for the entry id.
    */
   mcp: MarketplaceMcp,
+  /** Required for `kind: "openapi"`: the REST operations served as tools. */
+  openapi: S.optional(MarketplaceOpenApi),
+  /** Makes the entry a `/v1/search` backend (see `MarketplaceSearch`). */
+  search: S.optional(MarketplaceSearch),
   config: S.Array(MarketplaceConfigField).pipe(
     S.optional,
     S.withDecodingDefault(Effect.succeed([])),
