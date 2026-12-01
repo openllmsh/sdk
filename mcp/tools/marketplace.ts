@@ -421,8 +421,6 @@ export type TUpstreamToolEntry = {
 
 export type TUpstreamToolEntriesOptions = {
   readonly alreadyRegistered?: ReadonlySet<string>;
-  /** Return false to drop a composed `<id>__<tool>` name (e.g. OpenAI regex). */
-  readonly nameGuard?: (name: string) => boolean;
   readonly onDuplicate?: (name: string) => void;
 };
 
@@ -431,6 +429,7 @@ export type TUpstreamToolEntriesOptions = {
  * MCP server registration path and the browser chat function-tool surface.
  */
 const MCP_NAME_MAX = 64;
+const MCP_TOOL_NAME = new RegExp(`^[a-zA-Z0-9_-]{1,${MCP_NAME_MAX}}$`);
 
 /** Short deterministic hash (FNV-1a, 6 hex) to keep rewritten names apart. */
 const shortHash = (text: string): string => {
@@ -451,8 +450,7 @@ export const mcpSafeToolName = (
   canonical: string,
   taken: ReadonlySet<string>,
 ): string => {
-  const valid = /^[a-zA-Z0-9_-]{1,64}$/.test(canonical);
-  if (valid) return canonical;
+  if (MCP_TOOL_NAME.test(canonical)) return canonical;
   const rewritten = canonical.replace(/[^a-zA-Z0-9_-]/g, "_");
   if (rewritten.length <= MCP_NAME_MAX && !taken.has(rewritten)) {
     return rewritten;
@@ -471,7 +469,6 @@ export const upstreamToolEntries = (
     for (const tool of upstream.tools) {
       const canonical = upstreamToolName(upstream.id, tool.name);
       const name = mcpSafeToolName(canonical, registered);
-      if (options.nameGuard !== undefined && !options.nameGuard(name)) continue;
       if (registered.has(name)) {
         options.onDuplicate?.(name);
         continue;

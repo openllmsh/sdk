@@ -14771,20 +14771,12 @@
         "security": [],
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "Server-sent events: one `result` event carrying a ProviderToolCallResult, or one `error` event carrying a ProviderToolCallErrorEvent.",
             "content": {
-              "application/json": {
+              "text/event-stream": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "note": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "note"
-                  ],
-                  "additionalProperties": false
+                  "type": "string",
+                  "description": "Server-sent events: one `result` event carrying a ProviderToolCallResult, or one `error` event carrying a ProviderToolCallErrorEvent."
                 }
               }
             }

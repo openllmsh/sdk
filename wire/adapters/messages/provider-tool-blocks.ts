@@ -68,6 +68,8 @@ const fetchPair = (
     content: {
       type: "web_fetch_result",
       url: record.url,
+      // The gateway does not fetch the page, so it has no retrieval time.
+      retrieved_at: null,
       content: {
         type: "document",
         source: { type: "text", media_type: "text/plain", data: "" },

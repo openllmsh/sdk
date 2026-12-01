@@ -266,16 +266,11 @@ export const attachMarketplaceUpstreams = (
 };
 
 /** The upstream tools {@link syncUpstreams} registered on a server. */
-const syncedUpstreamTools = new WeakMap<
-  McpServer,
-  Map<
-    string,
-    {
-      readonly signature: string;
-      readonly registered: RegisteredTool | undefined;
-    }
-  >
->();
+type TSyncedTool = {
+  readonly signature: string;
+  readonly registered: RegisteredTool | undefined;
+};
+const syncedUpstreamTools = new WeakMap<McpServer, Map<string, TSyncedTool>>();
 
 /**
  * Make `server` expose exactly `upstreams`' CURRENT tools: add new ones,
@@ -293,14 +288,7 @@ export const syncUpstreams = (
   if (entry === undefined) return false;
   const { catalog, find } = entry;
   const owned =
-    syncedUpstreamTools.get(server) ??
-    new Map<
-      string,
-      {
-        readonly signature: string;
-        readonly registered: RegisteredTool | undefined;
-      }
-    >();
+    syncedUpstreamTools.get(server) ?? new Map<string, TSyncedTool>();
   syncedUpstreamTools.set(server, owned);
   const taken = new Set(
     [...catalog.names()].filter((name) => !owned.has(name)),
@@ -308,12 +296,21 @@ export const syncUpstreams = (
   const desired = upstreamCatalogTools<CallToolResult>(
     upstreams,
     (upstream, toolName, args) => upstream.call(toolName, args),
-    { alreadyRegistered: taken },
+    {
+      alreadyRegistered: taken,
+      onDuplicate: (name) =>
+        console.warn(`[MCP] upstream: skipping duplicate tool ${name}`),
+    },
   ).filter((tool) => {
     try {
       fromJsonSchema<Record<string, unknown>>(tool.inputSchema);
       return true;
-    } catch {
+    } catch (err) {
+      // Once per tool, not on every refresh.
+      if (!owned.has(tool.name))
+        console.warn(
+          `[MCP] upstream: skipping ${tool.name}: ${err instanceof Error ? err.message : String(err)}`,
+        );
       return false;
     }
   });

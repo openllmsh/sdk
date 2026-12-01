@@ -1,4 +1,7 @@
-import type { TProviderToolRecord } from "@openllmsh/sdk/protocol";
+import type {
+  TProviderToolRecord,
+  TResponsesOutputItem,
+} from "@openllmsh/sdk/protocol";
 import {
   isSearchRecord,
   recordEncodingOf,
@@ -13,19 +16,14 @@ import {
  * item (the caller reports it).
  */
 
-export type TWebSearchCallItem = {
-  readonly type: "web_search_call";
-  readonly id: string;
+type TWebSearchCall = Extract<
+  TResponsesOutputItem,
+  { type: "web_search_call" }
+>;
+
+export type TWebSearchCallItem = Omit<TWebSearchCall, "status" | "action"> & {
   readonly status: "completed";
-  readonly action: {
-    readonly type: "search";
-    readonly query: string;
-    readonly queries?: ReadonlyArray<string>;
-    readonly sources?: ReadonlyArray<{
-      readonly type: "url";
-      readonly url: string;
-    }>;
-  };
+  readonly action: NonNullable<TWebSearchCall["action"]>;
 };
 
 /** The completed `web_search_call` item for a record, or null when dropped. */
