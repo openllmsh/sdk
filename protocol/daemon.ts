@@ -345,11 +345,11 @@ export const DaemonRecordRequest = S.Struct({
    */
   fleet_outcome: S.optional(FleetOutcome),
   /**
-   * The same-user device key that forwarded this hop here, from the verified
-   * permission claim of the tunnel OPEN. The cloud checks it is the reporting
+   * The same-user key whose request another of the user's devices forwarded
+   * here, from the verified permission claim of the tunnel OPEN. The cloud checks it is the reporting
    * user's own key before storing it.
    */
-  forwarded_from_key_id: S.optional(S.String.check(S.isMaxLength(128))),
+  requested_by_key_id: S.optional(S.String.check(S.isMaxLength(128))),
   /**
    * Origin-signed team grant echoed on team hops so the cloud attributes
    * the row to the consumer and settles `team_usage_counters`. Same-user
