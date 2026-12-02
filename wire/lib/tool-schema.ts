@@ -370,6 +370,7 @@ const resolveLocalRef = (root: unknown, ref: string): unknown => {
 /** Upper bound on nodes produced while inlining one schema. Shared refs
  *  re-inline per use, so a deep `$defs` DAG can grow exponentially. */
 const MAX_INLINED_NODES = 10_000;
+const MAX_INLINED_LITERAL_BYTES = 1_000_000;
 const INLINE_BUDGET_EXCEEDED = new Error("inline budget exceeded");
 
 /** Each schema-position node, with instance data skipped and name maps
@@ -388,70 +389,39 @@ const forEachSchemaChild = (
   }
 };
 
-/** Resolvable local `$ref` strings anywhere under `node`. */
-const localRefsUnder = (
-  root: unknown,
-  node: unknown,
-  out: Set<string>,
-): void => {
-  if (Array.isArray(node)) {
-    for (const entry of node) localRefsUnder(root, entry, out);
-    return;
-  }
-  if (!isPlainObject(node)) return;
-  const ref = node.$ref;
-  if (
-    typeof ref === "string" &&
-    isLocalRef(ref) &&
-    resolveLocalRef(root, ref) !== undefined
-  ) {
-    out.add(ref);
-  }
-  forEachSchemaChild(node, (child) => localRefsUnder(root, child, out));
-};
-
-/** Does following local refs ever come back to a ref already on the path?
- *  Linear in refs × schema size: each ref's target is scanned once. */
+/** Traverse structural and reference edges once per node, without recursion. */
 const hasLocalRefCycle = (schema: unknown): boolean => {
-  const edges = new Map<string, ReadonlySet<string>>();
-  const edgesOf = (ref: string): ReadonlySet<string> => {
-    let found = edges.get(ref);
-    if (found === undefined) {
-      const out = new Set<string>();
-      localRefsUnder(schema, resolveLocalRef(schema, ref), out);
-      found = out;
-      edges.set(ref, found);
+  const state = new Map<object, "open" | "done">();
+  const targets = new Map<string, unknown>();
+  const stack: Array<{ node: unknown; exit: boolean }> = [
+    { node: schema, exit: false },
+  ];
+  while (stack.length > 0) {
+    const item = stack.pop();
+    if (item === undefined) break;
+    const { node, exit } = item;
+    if (!Array.isArray(node) && !isPlainObject(node)) continue;
+    if (exit) {
+      state.set(node, "done");
+      continue;
     }
-    return found;
-  };
-  // Iterative DFS (explicit stack), so a long ref chain can't overflow the
-  // call stack. A ref met again while still "open" closes a cycle.
-  const state = new Map<string, "open" | "done">();
-  const roots = new Set<string>();
-  localRefsUnder(schema, schema, roots);
-  for (const root of roots) {
-    if (state.has(root)) continue;
-    state.set(root, "open");
-    const stack: Array<{ ref: string; next: Iterator<string> }> = [
-      { ref: root, next: edgesOf(root)[Symbol.iterator]() },
-    ];
-    while (stack.length > 0) {
-      const top = stack[stack.length - 1];
-      if (top === undefined) break;
-      const step = top.next.next();
-      if (step.done === true) {
-        state.set(top.ref, "done");
-        stack.pop();
-        continue;
+    const seen = state.get(node);
+    if (seen === "open") return true;
+    if (seen === "done") continue;
+    state.set(node, "open");
+    stack.push({ node, exit: true });
+    const push = (child: unknown): void => {
+      stack.push({ node: child, exit: false });
+    };
+    if (Array.isArray(node)) {
+      for (const child of node) push(child);
+    } else {
+      forEachSchemaChild(node, push);
+      const ref = node.$ref;
+      if (typeof ref === "string" && isLocalRef(ref)) {
+        if (!targets.has(ref)) targets.set(ref, resolveLocalRef(schema, ref));
+        push(targets.get(ref));
       }
-      const seen = state.get(step.value);
-      if (seen === "open") return true;
-      if (seen === "done") continue;
-      state.set(step.value, "open");
-      stack.push({
-        ref: step.value,
-        next: edgesOf(step.value)[Symbol.iterator](),
-      });
     }
   }
   return false;
@@ -459,29 +429,50 @@ const hasLocalRefCycle = (schema: unknown): boolean => {
 
 /** Every resolvable local `$ref` → `{}` (its siblings kept). */
 const cutAllLocalRefs = (schema: unknown): unknown => {
-  const visit = (node: unknown): unknown => {
-    if (Array.isArray(node)) return node.map(visit);
-    if (!isPlainObject(node)) return node;
-    const out: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(node)) {
-      if (
-        key === "$ref" &&
-        typeof value === "string" &&
-        isLocalRef(value) &&
-        resolveLocalRef(schema, value) !== undefined
-      ) {
-        continue;
-      }
-      if (INSTANCE_VALUE_KEYWORDS.has(key)) out[key] = value;
-      else if (NAME_MAP_CONTAINERS.has(key) && isPlainObject(value)) {
-        out[key] = Object.fromEntries(
-          Object.entries(value).map(([name, sub]) => [name, visit(sub)]),
-        );
-      } else out[key] = visit(value);
+  const root: { value: unknown } = { value: undefined };
+  const pending: Array<{
+    value: unknown;
+    parent: Record<string, unknown> | unknown[];
+    key: string | number;
+    names: boolean;
+  }> = [{ value: schema, parent: root, key: "value", names: false }];
+  while (pending.length > 0) {
+    const item = pending.pop();
+    if (item === undefined) break;
+    const { value, parent, key, names } = item;
+    const set = (v: unknown): void => {
+      Reflect.set(parent, key, v);
+    };
+    if (!Array.isArray(value) && !isPlainObject(value)) {
+      set(value);
+      continue;
     }
-    return out;
-  };
-  return visit(schema);
+    const out: Record<string, unknown> | unknown[] = Array.isArray(value)
+      ? []
+      : {};
+    set(out);
+    for (const [childKey, child] of Object.entries(value)) {
+      if (
+        !names &&
+        childKey === "$ref" &&
+        typeof child === "string" &&
+        isLocalRef(child) &&
+        resolveLocalRef(schema, child) !== undefined
+      )
+        continue;
+      if (!names && INSTANCE_VALUE_KEYWORDS.has(childKey))
+        Reflect.set(out, childKey, child);
+      else
+        pending.push({
+          value: child,
+          parent: out,
+          key: childKey,
+          names:
+            !names && NAME_MAP_CONTAINERS.has(childKey) && isPlainObject(child),
+        });
+    }
+  }
+  return root.value;
 };
 
 /**
@@ -499,6 +490,23 @@ const cutAllLocalRefs = (schema: unknown): unknown => {
 export const breakRecursiveSchemaRefs = (schema: unknown): unknown => {
   if (!hasLocalRefCycle(schema)) return schema;
   let budget = MAX_INLINED_NODES;
+  let literalBudget = MAX_INLINED_LITERAL_BYTES;
+  const chargeLiteral = (value: unknown): void => {
+    const pending: unknown[] = [value];
+    while (pending.length > 0) {
+      const item = pending.pop();
+      literalBudget -= typeof item === "string" ? item.length * 6 + 2 : 32;
+      if (literalBudget < 0) throw INLINE_BUDGET_EXCEEDED;
+      if (Array.isArray(item)) {
+        for (const child of item) pending.push(child);
+      } else if (isPlainObject(item)) {
+        for (const [key, child] of Object.entries(item)) {
+          literalBudget -= key.length * 6 + 2;
+          pending.push(child);
+        }
+      }
+    }
+  };
   let cut = false;
   const visit = (node: unknown, path: ReadonlyArray<string>): unknown => {
     budget -= 1;
@@ -516,7 +524,13 @@ export const breakRecursiveSchemaRefs = (schema: unknown): unknown => {
         if (Object.keys(siblings).length === 0) return inlined;
         // Keywords beside `$ref` apply TOGETHER with the target (2019-09+), so
         // combine rather than let a sibling `properties` replace the target's.
-        return { allOf: [inlined, visit(siblings, path)] };
+        const rewrittenSiblings = visit(siblings, path);
+        const allOf = [inlined, rewrittenSiblings];
+        return allOf.some(
+          (part) => isPlainObject(part) && part.type === "object",
+        )
+          ? { type: "object", allOf }
+          : { allOf };
       }
     }
     const out: Record<string, unknown> = {};
@@ -527,9 +541,10 @@ export const breakRecursiveSchemaRefs = (schema: unknown): unknown => {
           Object.entries(value).map(([name, sub]) => [name, visit(sub, path)]),
         );
       } else {
-        out[key] = INSTANCE_VALUE_KEYWORDS.has(key)
-          ? value
-          : visit(value, path);
+        if (INSTANCE_VALUE_KEYWORDS.has(key)) {
+          chargeLiteral(value);
+          out[key] = value;
+        } else out[key] = visit(value, path);
       }
     }
     return out;
@@ -548,7 +563,19 @@ export const breakRecursiveSchemaRefs = (schema: unknown): unknown => {
     cut = true;
   }
   if (!cut || !isPlainObject(result)) return schema;
-  // Every local ref is inlined now, so the root definition maps are dead weight.
+  // A surviving named fragment may point to an anchor in a definition map.
   const { $defs: _defs, definitions: _definitions, ...rest } = result;
+  const pending: unknown[] = [rest];
+  while (pending.length > 0) {
+    const node = pending.pop();
+    if (Array.isArray(node)) {
+      for (const child of node) pending.push(child);
+      continue;
+    }
+    if (!isPlainObject(node)) continue;
+    const ref = node.$ref;
+    if (typeof ref === "string" && /#[^/]/.test(ref)) return result;
+    forEachSchemaChild(node, (child) => pending.push(child));
+  }
   return rest;
 };

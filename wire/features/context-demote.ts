@@ -8,12 +8,16 @@ export const nextLargerContextModel = (
   currentModel: string,
   requiredTokens: number,
   windowOf: (modelId: string) => number | null,
+  diagnostic?: string,
 ): string | null => {
   const currentIndex = chainModels.indexOf(currentModel);
   if (currentIndex === -1) return null;
   // The current hop just overflowed, so a window no larger than its own
   // cannot fit either — even when the required size is an underestimate.
-  const floor = Math.max(requiredTokens, windowOf(currentModel) ?? 0);
+  const floor = Math.max(
+    requiredTokens,
+    reportedContextLimit(diagnostic) ?? windowOf(currentModel) ?? 0,
+  );
   for (const modelId of chainModels.slice(currentIndex + 1)) {
     const window = windowOf(modelId);
     if (window !== null && window > floor) return modelId;
@@ -51,4 +55,18 @@ export const contextOverflowRequiredTokens = (raw: string): number | null => {
     if (Number.isSafeInteger(required) && required > 0) return required;
   }
   return null;
+};
+
+const reportedContextLimit = (
+  diagnostic: string | undefined,
+): number | null => {
+  if (diagnostic === undefined) return null;
+  const match =
+    /maximum (?:prompt|context) length is\s+([\d,]+)\b/i.exec(diagnostic) ??
+    /prompt is too long:\s*[\d,]+\s*tokens\s*>\s*([\d,]+)\s+maximum/i.exec(
+      diagnostic,
+    ) ??
+    /token limit:?\s*([\d,]+)\s*\(requested:/i.exec(diagnostic);
+  const limit = Number(match?.[1]?.replaceAll(",", ""));
+  return Number.isSafeInteger(limit) && limit > 0 ? limit : null;
 };
