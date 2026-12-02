@@ -367,6 +367,8 @@ export const RequestItem = S.Struct({
    */
   status: S.optional(S.NullOr(RequestStatus)),
   error: S.optional(S.NullOr(S.String)),
+  /** The same-user key whose request another device forwarded to the serving device (#1146). */
+  requested_by_key_id: S.optional(S.NullOr(S.String)),
   team_id: S.optional(S.NullOr(S.String)),
   team_slug: S.optional(S.NullOr(S.String)),
   team_name: S.optional(S.NullOr(S.String)),
