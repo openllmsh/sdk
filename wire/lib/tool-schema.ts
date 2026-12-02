@@ -351,3 +351,204 @@ export const normalizeSchemaRefs = (schema: unknown): unknown => {
   }
   return out;
 };
+
+const isLocalRef = (ref: string): boolean =>
+  ref === "#" || ref.startsWith("#/");
+
+/** Resolve a local ref whose fragment may be percent-encoded (a URI fragment,
+ *  e.g. `#/$defs/My%20Node`). An undecodable fragment resolves as written. */
+const resolveLocalRef = (root: unknown, ref: string): unknown => {
+  let pointer = ref;
+  try {
+    pointer = decodeURIComponent(ref);
+  } catch {
+    // Malformed escape: keep the literal spelling.
+  }
+  return resolveLocalPointer(root, pointer);
+};
+
+/** Upper bound on nodes produced while inlining one schema. Shared refs
+ *  re-inline per use, so a deep `$defs` DAG can grow exponentially. */
+const MAX_INLINED_NODES = 10_000;
+const INLINE_BUDGET_EXCEEDED = new Error("inline budget exceeded");
+
+/** Each schema-position node, with instance data skipped and name maps
+ *  descended value-by-value (as in {@link breakRecursiveSchemaRefs}). */
+const forEachSchemaChild = (
+  node: Record<string, unknown>,
+  fn: (child: unknown) => void,
+): void => {
+  for (const [key, value] of Object.entries(node)) {
+    if (INSTANCE_VALUE_KEYWORDS.has(key)) continue;
+    if (NAME_MAP_CONTAINERS.has(key) && isPlainObject(value)) {
+      for (const sub of Object.values(value)) fn(sub);
+    } else {
+      fn(value);
+    }
+  }
+};
+
+/** Resolvable local `$ref` strings anywhere under `node`. */
+const localRefsUnder = (
+  root: unknown,
+  node: unknown,
+  out: Set<string>,
+): void => {
+  if (Array.isArray(node)) {
+    for (const entry of node) localRefsUnder(root, entry, out);
+    return;
+  }
+  if (!isPlainObject(node)) return;
+  const ref = node.$ref;
+  if (
+    typeof ref === "string" &&
+    isLocalRef(ref) &&
+    resolveLocalRef(root, ref) !== undefined
+  ) {
+    out.add(ref);
+  }
+  forEachSchemaChild(node, (child) => localRefsUnder(root, child, out));
+};
+
+/** Does following local refs ever come back to a ref already on the path?
+ *  Linear in refs × schema size: each ref's target is scanned once. */
+const hasLocalRefCycle = (schema: unknown): boolean => {
+  const edges = new Map<string, ReadonlySet<string>>();
+  const edgesOf = (ref: string): ReadonlySet<string> => {
+    let found = edges.get(ref);
+    if (found === undefined) {
+      const out = new Set<string>();
+      localRefsUnder(schema, resolveLocalRef(schema, ref), out);
+      found = out;
+      edges.set(ref, found);
+    }
+    return found;
+  };
+  // Iterative DFS (explicit stack), so a long ref chain can't overflow the
+  // call stack. A ref met again while still "open" closes a cycle.
+  const state = new Map<string, "open" | "done">();
+  const roots = new Set<string>();
+  localRefsUnder(schema, schema, roots);
+  for (const root of roots) {
+    if (state.has(root)) continue;
+    state.set(root, "open");
+    const stack: Array<{ ref: string; next: Iterator<string> }> = [
+      { ref: root, next: edgesOf(root)[Symbol.iterator]() },
+    ];
+    while (stack.length > 0) {
+      const top = stack[stack.length - 1];
+      if (top === undefined) break;
+      const step = top.next.next();
+      if (step.done === true) {
+        state.set(top.ref, "done");
+        stack.pop();
+        continue;
+      }
+      const seen = state.get(step.value);
+      if (seen === "open") return true;
+      if (seen === "done") continue;
+      state.set(step.value, "open");
+      stack.push({
+        ref: step.value,
+        next: edgesOf(step.value)[Symbol.iterator](),
+      });
+    }
+  }
+  return false;
+};
+
+/** Every resolvable local `$ref` → `{}` (its siblings kept). */
+const cutAllLocalRefs = (schema: unknown): unknown => {
+  const visit = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(visit);
+    if (!isPlainObject(node)) return node;
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(node)) {
+      if (
+        key === "$ref" &&
+        typeof value === "string" &&
+        isLocalRef(value) &&
+        resolveLocalRef(schema, value) !== undefined
+      ) {
+        continue;
+      }
+      if (INSTANCE_VALUE_KEYWORDS.has(key)) out[key] = value;
+      else if (NAME_MAP_CONTAINERS.has(key) && isPlainObject(value)) {
+        out[key] = Object.fromEntries(
+          Object.entries(value).map(([name, sub]) => [name, visit(sub)]),
+        );
+      } else out[key] = visit(value);
+    }
+    return out;
+  };
+  return visit(schema);
+};
+
+/**
+ * Make a tool `parameters` schema non-recursive for providers that reject
+ * cycles (Muse: "Recursive JSON schemas are not currently supported", which
+ * fails the whole turn). Every resolvable LOCAL `$ref` is inlined; a ref back
+ * to a schema already being inlined on the current path becomes the
+ * permissive `{}`, so the tool stays callable with a looser inner shape.
+ *
+ * {@link normalizeSchemaRefs} hoists instead and deliberately keeps cycles —
+ * right for Kimi, wrong here. A schema with no cycle is returned UNCHANGED
+ * (same object): non-recursive refs are accepted, and an untouched schema
+ * keeps the request byte-stable. External and unresolvable refs stay verbatim.
+ */
+export const breakRecursiveSchemaRefs = (schema: unknown): unknown => {
+  if (!hasLocalRefCycle(schema)) return schema;
+  let budget = MAX_INLINED_NODES;
+  let cut = false;
+  const visit = (node: unknown, path: ReadonlyArray<string>): unknown => {
+    budget -= 1;
+    if (budget < 0) throw INLINE_BUDGET_EXCEEDED;
+    if (Array.isArray(node)) return node.map((entry) => visit(entry, path));
+    if (!isPlainObject(node)) return node;
+    const ref = node.$ref;
+    if (typeof ref === "string" && isLocalRef(ref)) {
+      const target = resolveLocalRef(schema, ref);
+      if (target !== undefined) {
+        const { $ref: _ref, ...siblings } = node;
+        let inlined: unknown = {};
+        if (path.includes(ref)) cut = true;
+        else inlined = visit(target, [...path, ref]);
+        if (Object.keys(siblings).length === 0) return inlined;
+        // Keywords beside `$ref` apply TOGETHER with the target (2019-09+), so
+        // combine rather than let a sibling `properties` replace the target's.
+        return { allOf: [inlined, visit(siblings, path)] };
+      }
+    }
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(node)) {
+      if (NAME_MAP_CONTAINERS.has(key) && isPlainObject(value)) {
+        // Keys are user-chosen names; every value is a schema.
+        out[key] = Object.fromEntries(
+          Object.entries(value).map(([name, sub]) => [name, visit(sub, path)]),
+        );
+      } else {
+        out[key] = INSTANCE_VALUE_KEYWORDS.has(key)
+          ? value
+          : visit(value, path);
+      }
+    }
+    return out;
+  };
+  let result: unknown;
+  try {
+    result = visit(schema, []);
+  } catch (err) {
+    if (err !== INLINE_BUDGET_EXCEEDED && !(err instanceof RangeError)) {
+      throw err;
+    }
+    // A heavily shared or very deep definition graph would expand too far (or
+    // overflow the stack): cut EVERY local ref instead. Linear, still
+    // non-recursive, just looser.
+    result = cutAllLocalRefs(schema);
+    cut = true;
+  }
+  if (!cut || !isPlainObject(result)) return schema;
+  // Every local ref is inlined now, so the root definition maps are dead weight.
+  const { $defs: _defs, definitions: _definitions, ...rest } = result;
+  return rest;
+};

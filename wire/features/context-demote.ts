@@ -11,9 +11,12 @@ export const nextLargerContextModel = (
 ): string | null => {
   const currentIndex = chainModels.indexOf(currentModel);
   if (currentIndex === -1) return null;
+  // The current hop just overflowed, so a window no larger than its own
+  // cannot fit either — even when the required size is an underestimate.
+  const floor = Math.max(requiredTokens, windowOf(currentModel) ?? 0);
   for (const modelId of chainModels.slice(currentIndex + 1)) {
     const window = windowOf(modelId);
-    if (window !== null && window > requiredTokens) return modelId;
+    if (window !== null && window > floor) return modelId;
   }
   return null;
 };
@@ -24,6 +27,8 @@ export const nextLargerContextModel = (
  *   - vLLM-style:   "maximum prompt length is N ... contains M tokens" → M
  *   - Anthropic:    "prompt is too long: N tokens > M maximum" → N
  *   - Kimi/DeepSeek:"... token limit: X (requested: N)" → N
+ *   - OpenAI/OpenRouter: "maximum context length is X tokens. However, your
+ *     messages resulted in N tokens" / "you requested about N tokens" → N
  * Returns the REQUIRED size (how big the request actually is), not the window.
  */
 export const contextOverflowRequiredTokens = (raw: string): number | null => {
@@ -36,6 +41,8 @@ export const contextOverflowRequiredTokens = (raw: string): number | null => {
     // is required so an unrelated "(requested: N)" (e.g. a quota / validation
     // error) is NOT misread as a context overflow.
     /token limit:?\s*[\d,]+\s*\(requested:\s*([\d,]+)\)/i,
+    // OpenAI/OpenRouter: "... resulted in N tokens" / "requested about N tokens".
+    /maximum context length is\s+[\d,]+.*?(?:resulted in|requested about)\s+([\d,]+)\s+tokens/is,
   ];
   for (const pattern of patterns) {
     const match = pattern.exec(raw);

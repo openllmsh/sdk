@@ -102,6 +102,25 @@ export const supportsAdaptiveThinking = (
   return modes === null || modes.includes("adaptive");
 };
 
+/**
+ * Always-on thinking models (the card declares modes WITHOUT `disabled`)
+ * reject `thinking: { type: "disabled" }` with a 400. Omitting `thinking`
+ * is the closest request they accept, so drop it. Absent/empty modes stay
+ * permissive and pass the body through.
+ */
+const dropRefusedDisabledThinking = (
+  body: Record<string, unknown>,
+  caps: TModelCaps | undefined,
+): Record<string, unknown> => {
+  const modes = declaredModes(caps);
+  if (modes === null || modes.includes("disabled")) return body;
+  if (!isObject(body.thinking) || body.thinking.type !== "disabled") {
+    return body;
+  }
+  const { thinking: _dropped, ...rest } = body;
+  return rest;
+};
+
 const readEffort = (v: unknown): TReasoningEffort | undefined => {
   if (typeof v !== "string") return undefined;
   return v in EFFORT_TO_BUDGET_TOKENS ? (v as TReasoningEffort) : undefined;
@@ -231,7 +250,8 @@ export const normaliseAdaptiveThinking = (
   caps: TModelCaps | undefined,
 ): unknown => {
   if (!isObject(body)) return body;
-  if (supportsAdaptiveThinking(caps)) return body;
+  if (supportsAdaptiveThinking(caps))
+    return dropRefusedDisabledThinking(body, caps);
 
   const {
     output_config,

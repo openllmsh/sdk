@@ -76,3 +76,21 @@ const cooldownPolicies = {
 
 export const cooldownPolicyFor = (reason: TCooldownReason): TCooldownPolicy =>
   cooldownPolicies[reason];
+
+/** Longest cooldown an upstream's recovery time (`Retry-After`) can set. */
+export const RETRY_AFTER_MAX_COOLDOWN_MS = 3_600_000;
+
+/**
+ * When a cooling mark expires. The upstream's own recovery time wins when it
+ * gave one — shorter OR longer than the policy TTL — capped at
+ * {@link RETRY_AFTER_MAX_COOLDOWN_MS}; otherwise (or when the hint is already
+ * past, e.g. `Retry-After: 0`) the policy TTL applies.
+ */
+export const cooldownExpiryMs = (
+  now: number,
+  ttlMs: number,
+  resetAtMs: number | undefined,
+): number =>
+  resetAtMs === undefined || resetAtMs <= now
+    ? now + ttlMs
+    : Math.min(resetAtMs, now + RETRY_AFTER_MAX_COOLDOWN_MS);

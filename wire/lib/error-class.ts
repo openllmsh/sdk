@@ -28,8 +28,9 @@ import {
  *
  * Some Envoy edge-connect failures wear a 5xx status despite describing a
  * network failure between the edge and its upstream. The narrow conjunction
- * below keeps those failures from cooling a model, while ordinary vendor 5xx
- * responses remain `server_error` and retain their cooldown.
+ * below classifies those failures as `network`, while ordinary vendor 5xx
+ * responses remain `server_error`. Neither cools a model: both retry the
+ * same model once, then walk (`cooldownPolicyFor`).
  */
 export type TFallbackClass =
   | { readonly kind: "transient"; readonly reason: TCooldownReason }
