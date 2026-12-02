@@ -300,6 +300,9 @@ const HOLD_NONCE_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\s\S])/i;
 const HoldNonce = S.String.check(S.isPattern(HOLD_NONCE_PATTERN));
 
+export const FleetOutcome = S.Literals(["no_peer", "peers_failed"]);
+export type TFleetOutcome = S.Schema.Type<typeof FleetOutcome>;
+
 export const DaemonRecordRequest = S.Struct({
   model: S.String,
   provider: S.String,
@@ -334,6 +337,19 @@ export const DaemonRecordRequest = S.Struct({
   client_host: S.optional(
     S.String.check(S.isMaxLength(CLIENT_HOST_MAX_LENGTH)),
   ),
+  /**
+   * Set on a hop this device could not serve and then offered to its other
+   * devices (#1146): `no_peer` when none was signed in and online,
+   * `peers_failed` when a signed-in one was tried and failed. Absent when the
+   * fleet fallback did not run.
+   */
+  fleet_outcome: S.optional(FleetOutcome),
+  /**
+   * The same-user device key that forwarded this hop here, from the verified
+   * permission claim of the tunnel OPEN. The cloud checks it is the reporting
+   * user's own key before storing it.
+   */
+  forwarded_from_key_id: S.optional(S.String.check(S.isMaxLength(128))),
   /**
    * Origin-signed team grant echoed on team hops so the cloud attributes
    * the row to the consumer and settles `team_usage_counters`. Same-user

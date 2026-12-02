@@ -395,6 +395,10 @@ export const FailedRequestGroup = S.Struct({
   last_error: S.NullOr(S.String),
   first_timestamp: S.String,
   last_timestamp: S.String,
+  /** Failures where no other device was signed in and online (#1146). */
+  no_peer_count: S.optional(S.Number),
+  /** Failures where a signed-in device was tried and failed (#1146). */
+  peers_failed_count: S.optional(S.Number),
   team_id: S.optional(S.NullOr(S.String)),
   team_slug: S.optional(S.NullOr(S.String)),
   team_name: S.optional(S.NullOr(S.String)),
