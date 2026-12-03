@@ -685,6 +685,10 @@ export const API_OPERATIONS: readonly TApiOperation[] = [
         "required": false
       },
       {
+        "name": "scope",
+        "required": false
+      },
+      {
         "name": "q",
         "required": false
       }
