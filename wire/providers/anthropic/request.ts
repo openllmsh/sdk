@@ -361,7 +361,9 @@ const toolMessageToResultBlock = (
     {
       type: "tool_result",
       tool_use_id: anthropicToolCallId(m.tool_call_id, ids),
-      content: failed ?? text,
+      // Anthropic refuses an empty error result: say it failed.
+      content:
+        failed === null ? text : failed.length > 0 ? failed : "Tool error.",
       ...(failed !== null ? { is_error: true } : {}),
     },
     readCacheControl(m),
