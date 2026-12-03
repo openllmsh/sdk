@@ -1176,6 +1176,15 @@ export const DaemonProviderConnection = S.Struct({
    * Transient; not remembered as last-known.
    */
   upstream_auth_cooldown: S.optional(DaemonProviderUpstreamAuthCooldown),
+  /**
+   * Something the user must do at the vendor for a CONNECTED account to work.
+   * `verify_account`: Google is holding the Antigravity account for
+   * verification. The provider page offers a Verify button, which runs
+   * Connect: the link (it carries a sign-in continuation token, so it is
+   * never on this field) arrives as an ordinary `pending_auth` prompt.
+   * Visibility only — does not change `status` / `observation`. Additive.
+   */
+  account_action: S.optional(S.Literals(["verify_account"])),
   /** Obscured vendor-account identity for a CONNECTED provider:
    *  sha256("openllm-account-v1:<provider>:<stable-account-id>") over the
    *  stable account id the vendor CLI stores locally (Anthropic's

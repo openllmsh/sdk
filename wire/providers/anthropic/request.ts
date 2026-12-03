@@ -13,6 +13,7 @@ import {
   extractMessageText,
   parseToolArguments,
 } from "../../lib/canonical/message";
+import { unmarkToolError } from "../../lib/tool-error-marker";
 import type { TToolNameMaps } from "../../lib/tool-name-map";
 import { buildToolCallIdMap, buildToolNameMaps } from "../../lib/tool-name-map";
 import { mapReasoningEffortToAnthropic } from "./adaptive-thinking";
@@ -353,15 +354,19 @@ const assistantToBlocks = (
 const toolMessageToResultBlock = (
   m: Extract<TChatMessage, { role: "tool" }>,
   ids: ReadonlyMap<string, string>,
-): TAnthropicContentBlock =>
-  withCacheControl(
+): TAnthropicContentBlock => {
+  const text = extractMessageText(m.content);
+  const failed = unmarkToolError(text);
+  return withCacheControl(
     {
       type: "tool_result",
       tool_use_id: anthropicToolCallId(m.tool_call_id, ids),
-      content: extractMessageText(m.content),
+      content: failed ?? text,
+      ...(failed !== null ? { is_error: true } : {}),
     },
     readCacheControl(m),
   );
+};
 
 /**
  * Walk the OpenAI messages array and produce Anthropic messages.

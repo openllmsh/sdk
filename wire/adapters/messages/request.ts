@@ -8,6 +8,7 @@ import type {
   TToolCall,
 } from "@openllmsh/sdk/protocol";
 import type { TCanonicalContentPart } from "../../lib/canonical/content-part";
+import { markToolError } from "../../lib/tool-error-marker";
 import { budgetToReasoningEffort } from "../../providers/anthropic/adaptive-thinking";
 import {
   decodeNativeAssistantSignature,
@@ -390,9 +391,13 @@ const splitAnthropicMessage = (m: TAnthropicMessage): TChatMessage[] => {
       for (const b of m.content) {
         if (b.type === "tool_result") {
           flushSiblings();
+          // The canonical tool message has no error flag: keep Anthropic's
+          // `is_error` as a fixed text marker so the model still learns the
+          // call failed (otherwise it retries the same call blind).
+          const text = toolResultContentToString(b.content);
           out.push({
             role: "tool",
-            content: toolResultContentToString(b.content),
+            content: b.is_error === true ? markToolError(text) : text,
             tool_call_id: b.tool_use_id,
           });
         } else {
