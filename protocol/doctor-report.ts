@@ -142,6 +142,11 @@ export const DoctorEventTimings = S.Struct({
    * root (mise/asdf/volta/proto). Never a raw path.
    */
   launcher_under_manager_root: S.optional(S.Boolean),
+  /** Linux `/proc/meminfo` at the moment of the record, in MiB: tells a
+   *  memory-starved box (1 GB Routebox, no swap) from a slow one. */
+  mem_available_mib: S.optional(FiniteCount),
+  swap_total_mib: S.optional(FiniteCount),
+  swap_free_mib: S.optional(FiniteCount),
 });
 export type TDoctorEventTimings = S.Schema.Type<typeof DoctorEventTimings>;
 
