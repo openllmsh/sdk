@@ -3,12 +3,27 @@ import type { TMuxChannel } from "./mux";
 /** Shared timeout and retention policy for RTC→relay-mux peer links. */
 export const PEER_LINK_DEFAULTS = {
   muxAckSameUserMs: 5_000,
+  /**
+   * A same-user relay open whose ACK misses `muxAckSameUserMs` keeps waiting
+   * this much longer on the same channel id before it counts as a failure:
+   * the relay is the always-available floor, so one slow ACK (a busy peer or
+   * a host that just un-stalled) must not mark the route down.
+   */
+  muxAckGraceMs: 5_000,
   muxAckCrossUserMs: 3_000,
   rtcSignalingMs: 10_000,
   rtcIceMs: 20_000,
   idleTtlMs: 90_000,
   failureTtlMs: 60_000,
   presenceFailureTtlMs: 5_000,
+  /**
+   * First window for an escalating failure (`timeout`, `link_lost`). Repeat
+   * failures double it up to `failureTtlMs`; a success resets it. A fixed
+   * minute refused every provider to a peer after one missed ACK.
+   */
+  timeoutFailureTtlMs: 5_000,
+  /** A failure streak older than this starts again from the first window. */
+  failureStreakResetMs: 300_000,
 } as const;
 
 export type TPeerLinkPath = "rtc" | "mux";
@@ -24,6 +39,8 @@ export type TPeerLinkFailureReason =
   | "overloaded"
   | "tunnel_busy"
   | "transport"
+  /** A live RTC link that dropped (ICE disconnected/failed, channel close). */
+  | "link_lost"
   | "unknown";
 
 export type TPeerLinkEvent = {
@@ -98,9 +115,34 @@ const failureTtlMs = (reason: TPeerLinkFailureReason): number => {
     case "not_capable":
     case "daemon_outdated":
       return PEER_LINK_DEFAULTS.presenceFailureTtlMs;
+    case "timeout":
+    case "link_lost":
+      return PEER_LINK_DEFAULTS.timeoutFailureTtlMs;
     default:
       return PEER_LINK_DEFAULTS.failureTtlMs;
   }
+};
+
+/** Reasons whose window doubles per consecutive failure (circuit-breaker backoff). */
+const escalates = (reason: TPeerLinkFailureReason): boolean =>
+  reason === "timeout" || reason === "link_lost";
+
+/**
+ * The window for the `streak`-th consecutive failure: doubled per repeat up to
+ * `failureTtlMs`, and from the second failure on trimmed by up to 20% jitter so
+ * a fleet that failed together does not re-probe in lockstep.
+ */
+const escalatedTtlMs = (
+  baseMs: number,
+  streak: number,
+  random: () => number,
+): number => {
+  if (streak <= 1) return baseMs;
+  const capped = Math.min(
+    baseMs * 2 ** (streak - 1),
+    PEER_LINK_DEFAULTS.failureTtlMs,
+  );
+  return Math.round(capped * (1 - 0.2 * random()));
 };
 
 const MAX_FAILURE_CACHE_ENTRIES = 1_024;
@@ -136,11 +178,17 @@ export type TPeerLinkFailureCache = {
  * cannot poison or clear each other; RTC host glue and `createPeerLink` keep
  * the process-global {@link peerLinkFailureCache}.
  */
-export const createPeerLinkFailureCache = (): TPeerLinkFailureCache => {
+export const createPeerLinkFailureCache = (
+  random: () => number = Math.random,
+): TPeerLinkFailureCache => {
   const failureCache = new Map<
     string,
     { until: number; reason: TPeerLinkFailureReason }
   >();
+  // Consecutive escalating failures per key. Outlives the cache entry (the
+  // next failure after expiry must still escalate); a clear — which every
+  // success path performs — or a quiet `failureStreakResetMs` resets it.
+  const streaks = new Map<string, { count: number; lastAt: number }>();
 
   const sweepFailureCache = (now: number): void => {
     for (const [key, entry] of failureCache) {
@@ -151,25 +199,39 @@ export const createPeerLinkFailureCache = (): TPeerLinkFailureCache => {
       if (oldest === undefined) return;
       failureCache.delete(oldest);
     }
+    for (const [key, streak] of streaks) {
+      if (now - streak.lastAt >= PEER_LINK_DEFAULTS.failureStreakResetMs)
+        streaks.delete(key);
+    }
+    while (streaks.size > MAX_FAILURE_CACHE_ENTRIES) {
+      const oldest = streaks.keys().next().value;
+      if (oldest === undefined) return;
+      streaks.delete(oldest);
+    }
+  };
+  const forget = (key: string): void => {
+    failureCache.delete(key);
+    streaks.delete(key);
   };
 
   return {
     clear(target?: string, path?: TPeerLinkPath): void {
       if (target === undefined) {
         failureCache.clear();
+        streaks.clear();
         return;
       }
       if (path !== undefined) {
-        failureCache.delete(cacheKeyOf(target, path));
+        forget(cacheKeyOf(target, path));
         return;
       }
-      for (const key of failureCache.keys()) {
-        if (key.startsWith(`${target}\u0000`)) failureCache.delete(key);
+      for (const key of [...failureCache.keys(), ...streaks.keys()]) {
+        if (key.startsWith(`${target}\u0000`)) forget(key);
       }
     },
     clearPath(path: TPeerLinkPath): void {
-      for (const key of failureCache.keys()) {
-        if (key.endsWith(`\u0000${path}`)) failureCache.delete(key);
+      for (const key of [...failureCache.keys(), ...streaks.keys()]) {
+        if (key.endsWith(`\u0000${path}`)) forget(key);
       }
     },
     has(target: string, path: TPeerLinkPath, now = Date.now()): boolean {
@@ -206,10 +268,17 @@ export const createPeerLinkFailureCache = (): TPeerLinkFailureCache => {
       reason: TPeerLinkFailureReason,
       now = Date.now(),
     ): void {
-      const ttl = failureTtlMs(reason);
       sweepFailureCache(now);
+      const key = cacheKeyOf(target, path);
+      let ttl = failureTtlMs(reason);
+      if (ttl > 0 && escalates(reason)) {
+        const prior = streaks.get(key);
+        const count = (prior?.count ?? 0) + 1;
+        streaks.delete(key);
+        streaks.set(key, { count, lastAt: now });
+        ttl = escalatedTtlMs(ttl, count, random);
+      }
       if (ttl > 0) {
-        const key = cacheKeyOf(target, path);
         failureCache.delete(key);
         failureCache.set(key, { until: now + ttl, reason });
         sweepFailureCache(now);
