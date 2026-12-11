@@ -81042,6 +81042,9 @@
                     "invite_subscription": {
                       "type": "boolean"
                     },
+                    "made_first_request": {
+                      "type": "boolean"
+                    },
                     "cancel_at": {
                       "anyOf": [
                         {
@@ -81465,6 +81468,7 @@
                     "trial_end",
                     "invite_trial_days",
                     "invite_subscription",
+                    "made_first_request",
                     "cancel_at",
                     "cancel_at_period_end",
                     "free_tier_cap",
@@ -83119,6 +83123,9 @@
                     "invite_subscription": {
                       "type": "boolean"
                     },
+                    "made_first_request": {
+                      "type": "boolean"
+                    },
                     "cancel_at": {
                       "anyOf": [
                         {
@@ -83542,6 +83549,7 @@
                     "trial_end",
                     "invite_trial_days",
                     "invite_subscription",
+                    "made_first_request",
                     "cancel_at",
                     "cancel_at_period_end",
                     "free_tier_cap",
@@ -84148,6 +84156,9 @@
                     "invite_subscription": {
                       "type": "boolean"
                     },
+                    "made_first_request": {
+                      "type": "boolean"
+                    },
                     "cancel_at": {
                       "anyOf": [
                         {
@@ -84571,6 +84582,7 @@
                     "trial_end",
                     "invite_trial_days",
                     "invite_subscription",
+                    "made_first_request",
                     "cancel_at",
                     "cancel_at_period_end",
                     "free_tier_cap",
