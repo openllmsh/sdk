@@ -86340,6 +86340,12 @@
                         "additionalProperties": false
                       }
                     },
+                    "referral_codes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "generated_at": {
                       "type": "string"
                     }
@@ -86349,6 +86355,7 @@
                     "terms",
                     "summary",
                     "periods",
+                    "referral_codes",
                     "generated_at"
                   ],
                   "additionalProperties": false
