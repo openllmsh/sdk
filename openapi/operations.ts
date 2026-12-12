@@ -901,6 +901,63 @@ export const API_OPERATIONS: readonly TApiOperation[] = [
     "hasBody": false
   },
   {
+    "id": "partners.redeemCode",
+    "method": "post",
+    "path": "/partners/attribution",
+    "summary": "",
+    "tags": [
+      "partners"
+    ],
+    "pathParams": [],
+    "queryParams": [],
+    "hasBody": true
+  },
+  {
+    "id": "partners.programs",
+    "method": "get",
+    "path": "/partners/programs",
+    "summary": "",
+    "tags": [
+      "partners"
+    ],
+    "pathParams": [],
+    "queryParams": [],
+    "hasBody": false
+  },
+  {
+    "id": "partners.report",
+    "method": "get",
+    "path": "/partners/programs/{id}",
+    "summary": "",
+    "tags": [
+      "partners"
+    ],
+    "pathParams": [
+      "id"
+    ],
+    "queryParams": [],
+    "hasBody": false
+  },
+  {
+    "id": "partners.signups",
+    "method": "get",
+    "path": "/partners/programs/{id}/referrals",
+    "summary": "",
+    "tags": [
+      "partners"
+    ],
+    "pathParams": [
+      "id"
+    ],
+    "queryParams": [
+      {
+        "name": "offset",
+        "required": false
+      }
+    ],
+    "hasBody": false
+  },
+  {
     "id": "providerModels.list",
     "method": "get",
     "path": "/providers/{provider}/models",
