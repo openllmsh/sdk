@@ -15,20 +15,33 @@ import {
 } from "../messages/reasoning-signature";
 import { responsesItemOfRecord } from "./provider-tool-items";
 
+/** Both JSON and SSE must distinguish an explicit cutoff from an empty upstream. */
+export const incompleteDetails = (
+  finish:
+    | TChatCompletionResponse["choices"][number]["finish_reason"]
+    | undefined,
+): NonNullable<TResponsesResponse["incomplete_details"]> | undefined => {
+  if (finish === "length") return { reason: "max_output_tokens" };
+  if (finish === "content_filter") return { reason: "content_filter" };
+  return undefined;
+};
+
 /**
  * Outbound adapter (non-streaming): canonical ChatCompletion response →
  * OpenAI **Responses API** response. The inverse direction of the inbound
  * request adapter; lets a Codex client read a `/v1/responses` reply.
  *
  * Output-item order mirrors the Responses API: reasoning item(s) first, then
- * the assistant message (if it has text), then any function calls. A `length`
- * finish maps to `status: "incomplete"`, everything else to `"completed"`.
+ * the assistant message (if it has text), then any function calls. Explicit token or filter
+ * cutoffs keep partial output, without advertising a runnable tool call.
  */
 export const toResponsesResponse = (
   resp: TChatCompletionResponse,
 ): TResponsesResponse => {
   const choice = resp.choices[0];
   const msg = choice?.message;
+  const details = incompleteDetails(choice?.finish_reason);
+  const status = details ? "incomplete" : "completed";
   const output: TResponsesOutputItem[] = [];
 
   if (msg?.reasoning_items != null) {
@@ -55,7 +68,7 @@ export const toResponsesResponse = (
       type: "message",
       id: `msg_${resp.id}`,
       role: "assistant",
-      status: "completed",
+      status,
       content: [{ type: "output_text", text }],
     });
   }
@@ -63,7 +76,7 @@ export const toResponsesResponse = (
   if (msg?.tool_calls != null) {
     for (const tc of msg.tool_calls) {
       const applyPatch =
-        tc.function.name === APPLY_PATCH_FUNCTION_NAME
+        !details && tc.function.name === APPLY_PATCH_FUNCTION_NAME
           ? toApplyPatchCallItem(`fc_${tc.id}`, tc.id, tc.function.arguments)
           : undefined;
       if (applyPatch !== undefined) {
@@ -76,7 +89,7 @@ export const toResponsesResponse = (
         call_id: tc.id,
         ...responsesCallIdentity(tc.function.name),
         arguments: tc.function.arguments,
-        status: "completed",
+        status,
       });
     }
   }
@@ -85,7 +98,8 @@ export const toResponsesResponse = (
     id: resp.id,
     object: "response",
     created_at: resp.created,
-    status: choice?.finish_reason === "length" ? "incomplete" : "completed",
+    status,
+    ...(details && { incomplete_details: details }),
     model: resp.model,
     output,
     usage: {
