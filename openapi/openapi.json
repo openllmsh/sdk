@@ -81374,6 +81374,16 @@
                         }
                       ]
                     },
+                    "trial_refused": {
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "campaign": {
                       "anyOf": [
                         {
@@ -83455,6 +83465,16 @@
                         }
                       ]
                     },
+                    "trial_refused": {
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "campaign": {
                       "anyOf": [
                         {
@@ -84482,6 +84502,16 @@
                             "source"
                           ],
                           "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "trial_refused": {
+                      "anyOf": [
+                        {
+                          "type": "boolean"
                         },
                         {
                           "type": "null"
