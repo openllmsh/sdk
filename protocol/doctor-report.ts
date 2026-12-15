@@ -147,7 +147,9 @@ export const DoctorEventTimings = S.Struct({
   mem_available_mib: S.optional(FiniteCount),
   swap_total_mib: S.optional(FiniteCount),
   swap_free_mib: S.optional(FiniteCount),
-  /** Relay control socket drop: the WebSocket close code. */
+  /** Relay control socket drop: the WebSocket close code. Sent only when the
+   *  far side closed (`transport_trigger: close`); an error or heartbeat
+   *  reconnect closes synthetically, so the code would mean nothing. */
   close_code: S.optional(FiniteCount),
   /** Relay control socket drop: the close event's `wasClean`. */
   was_clean: S.optional(S.Boolean),
