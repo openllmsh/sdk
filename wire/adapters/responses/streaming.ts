@@ -31,7 +31,7 @@ import { incompleteDetails } from "./response";
  * message (claimed on the first content delta) and one function_call per
  * canonical tool-call index. Usage rides in on the trailing usage-only chunk
  * (OpenAI delivers token counts in a separate final chunk) and is folded into
- * `response.completed`.
+ * the terminal event, `response.completed` or `response.incomplete`.
  */
 
 const enc = new TextEncoder();
