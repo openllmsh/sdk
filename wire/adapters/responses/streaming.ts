@@ -11,6 +11,7 @@ import { responsesCallIdentity } from "../../lib/responses-namespace";
 import { upstreamErrorFrom } from "../../lib/streaming/upstream-error";
 import type { TWebSearchCallItem } from "./provider-tool-items";
 import { responsesItemOfRecord } from "./provider-tool-items";
+import { incompleteDetails } from "./response";
 
 /**
  * Outbound adapter (streaming): canonical ChatCompletion chunks → OpenAI
@@ -24,13 +25,13 @@ import { responsesItemOfRecord } from "./provider-tool-items";
  *   → response.output_item.added (message | function_call)
  *   → response.output_text.delta | response.function_call_arguments.delta
  *   → response.output_item.done
- *   → response.completed   (full output[] + usage)
+ *   → response.completed or response.incomplete (output[] + usage)
  *
  * Output items are assigned `output_index` in first-appearance order: a text
  * message (claimed on the first content delta) and one function_call per
  * canonical tool-call index. Usage rides in on the trailing usage-only chunk
  * (OpenAI delivers token counts in a separate final chunk) and is folded into
- * `response.completed`.
+ * the terminal event, `response.completed` or `response.incomplete`.
  */
 
 const enc = new TextEncoder();
@@ -65,36 +66,42 @@ type TSearchItem = {
 };
 type TOutputItem = TMessageItem | TFunctionItem | TSearchItem;
 
-const functionCallJson = (it: TFunctionItem): Record<string, unknown> => ({
+type TItemStatus = "completed" | "incomplete";
+
+const functionCallJson = (
+  it: TFunctionItem,
+  status: TItemStatus,
+): Record<string, unknown> => ({
   type: "function_call",
   id: it.id,
   call_id: it.callId,
   ...responsesCallIdentity(it.name),
   arguments: it.args,
-  status: "completed",
+  status,
 });
 
-const itemJson = (it: TOutputItem): unknown =>
+const itemJson = (it: TOutputItem, status: TItemStatus): unknown =>
   it.kind === "web_search_call"
     ? it.item
     : it.kind === "message"
       ? {
           type: "message",
           id: it.id,
-          status: "completed",
+          status,
           role: "assistant",
           content: [{ type: "output_text", text: it.text, annotations: [] }],
         }
-      : it.applyPatch
+      : it.applyPatch && status === "completed"
         ? (toApplyPatchCallItem(it.id, it.callId, it.args) ??
-          functionCallJson(it))
-        : functionCallJson(it);
+          functionCallJson(it, status))
+        : functionCallJson(it, status);
 
 export const chunksToResponsesSseBytes = (
   chunks: ReadableStream<TChatCompletionChunk>,
 ): ReadableStream<Uint8Array> => {
   const reader = chunks.getReader();
   let seq = 0;
+  let details: ReturnType<typeof incompleteDetails>;
   let createdEmitted = false;
   // A turn whose only output was a record this wire drops still ran and
   // completed: it is an empty COMPLETION, not an empty upstream.
@@ -127,7 +134,10 @@ export const chunksToResponsesSseBytes = (
     created_at: createdAt,
     status,
     model,
-    output: order.map(itemJson),
+    output: order.map((it) =>
+      itemJson(it, status === "incomplete" ? "incomplete" : "completed"),
+    ),
+    ...(status === "incomplete" && { incomplete_details: details }),
     ...(usage !== null ? { usage } : {}),
   });
 
@@ -148,7 +158,7 @@ export const chunksToResponsesSseBytes = (
             // `response.completed` that leaves Codex showing a blank turn.
             // (`response.created` is emitted first so the client sees a
             // well-formed stream even when zero chunks arrived.)
-            if (order.length === 0 && !droppedRecord) {
+            if (order.length === 0 && !droppedRecord && !details) {
               if (!createdEmitted) {
                 controller.enqueue(
                   ev("response.created", {
@@ -171,6 +181,7 @@ export const chunksToResponsesSseBytes = (
               controller.close();
               return;
             }
+            const status = details ? "incomplete" : "completed";
             for (const it of order) {
               // A search item was announced and finished when it arrived.
               if (it.kind === "web_search_call") continue;
@@ -178,20 +189,20 @@ export const chunksToResponsesSseBytes = (
                 tail.push(
                   ev("response.output_item.added", {
                     output_index: it.outputIndex,
-                    item: itemJson(it),
+                    item: itemJson(it, status),
                   }),
                 );
               }
               tail.push(
                 ev("response.output_item.done", {
                   output_index: it.outputIndex,
-                  item: itemJson(it),
+                  item: itemJson(it, status),
                 }),
               );
             }
             tail.push(
-              ev("response.completed", {
-                response: responseObject("completed"),
+              ev(`response.${status}`, {
+                response: responseObject(status),
               }),
             );
             for (const b of tail) controller.enqueue(b);
@@ -221,6 +232,8 @@ export const chunksToResponsesSseBytes = (
             };
           }
 
+          // Usage-only trailers have no choice and must not erase a cutoff.
+          details ??= incompleteDetails(chunk.choices[0]?.finish_reason);
           const delta = chunk.choices[0]?.delta;
           for (const record of delta?.provider_tool_calls ?? []) {
             const item = responsesItemOfRecord(record);

@@ -292,6 +292,11 @@ export const ResponsesResponse = S.Struct({
   created_at: S.Number,
   status: S.Literals(["completed", "incomplete", "failed", "in_progress"]),
   model: S.String,
+  incomplete_details: S.optional(
+    S.NullOr(
+      S.Struct({ reason: S.Literals(["max_output_tokens", "content_filter"]) }),
+    ),
+  ),
   output: S.Array(ResponsesOutputItem),
   usage: S.optional(ResponsesUsage),
 });
