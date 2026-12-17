@@ -25067,6 +25067,19 @@
                                       }
                                     ]
                                   },
+                                  "device_platform": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
                                   "daemon_status": {
                                     "anyOf": [
                                       {},
@@ -28223,6 +28236,19 @@
                               "anyOf": [
                                 {
                                   "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "device_platform": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
                                 },
                                 {
                                   "type": "null"
