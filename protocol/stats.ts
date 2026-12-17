@@ -395,7 +395,8 @@ export const FailedRequestGroup = S.Struct({
   count: S.Number,
   /** Most recent non-null error message in the bucket (preview in the row). */
   last_error: S.NullOr(S.String),
-  /** Status of the bucket's most recent failure (#1061). */
+  /** Status of the failure `last_error` came from (#1061); the bucket's most
+   *  recent failure when none has an error message. */
   last_status: S.optional(S.NullOr(RequestStatus)),
   first_timestamp: S.String,
   last_timestamp: S.String,
