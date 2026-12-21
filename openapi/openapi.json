@@ -8771,6 +8771,21 @@
                         "additionalProperties": false
                       },
                       {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "between_tools"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "type"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
                         "type": "null"
                       }
                     ]
