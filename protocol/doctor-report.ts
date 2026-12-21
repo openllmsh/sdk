@@ -3,6 +3,8 @@ import type * as Result from "effect/Result";
 import type { SchemaError } from "effect/Schema";
 import type { TAuthLoginFailedCode } from "./auth";
 import { AuthLoginFailedCode } from "./auth";
+import type { TOAuthProviderSlug } from "./local-provider";
+import { OAuthProviderSlug } from "./local-provider";
 import type {
   TDaemonProviderObservation,
   TDaemonProviderReasonCode,
@@ -13,8 +15,6 @@ import {
 } from "./provider-status";
 import { ReplaySessionId } from "./replay-session";
 import { sha256Hex } from "./sha256-hex";
-import type { TSubscriptionProviderSlug } from "./subscription-provider";
-import { SubscriptionProviderSlug } from "./subscription-provider";
 
 /**
  * Incremental daemon doctor-report wire contract.
@@ -452,7 +452,7 @@ export const DOCTOR_OUTCOME_LEDGER_KEYS = [
 ] as const;
 
 export type TDoctorOutcomeLedger = {
-  readonly provider?: TSubscriptionProviderSlug;
+  readonly provider?: TOAuthProviderSlug;
   readonly operation_kind?: TDoctorAuthOperationKind;
   readonly phase?: TDoctorAuthPhase;
   readonly outcome?: TDoctorAuthOutcome;
@@ -503,10 +503,7 @@ export const projectDoctorOutcomeLedger = (
   const ledger: {
     -readonly [K in keyof TDoctorOutcomeLedger]?: TDoctorOutcomeLedger[K];
   } = {};
-  const provider = decodeOptionalLiteral(
-    SubscriptionProviderSlug,
-    raw.provider,
-  );
+  const provider = decodeOptionalLiteral(OAuthProviderSlug, raw.provider);
   if (provider !== undefined) ledger.provider = provider;
   const operation_kind = decodeOptionalLiteral(
     DoctorAuthOperationKind,
@@ -718,7 +715,7 @@ export const DoctorReportEvent = S.Struct({
   channel_reused: S.optional(S.Boolean),
   plan_cache: S.optional(TunnelRequestPlanCache),
   serving_inflight: S.optional(FiniteCount),
-  provider: S.optional(SubscriptionProviderSlug),
+  provider: S.optional(OAuthProviderSlug),
   operation_kind: S.optional(DoctorAuthOperationKind),
   phase: S.optional(DoctorAuthPhase),
   outcome: S.optional(DoctorAuthOutcome),

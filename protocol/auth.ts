@@ -57,7 +57,7 @@ export type TAuthSessionLostDiagnosticCode = S.Schema.Type<
 
 /** After the vendor CLI spawn succeeded.
  *  `slug` stays open `S.String` for forward-compat; the closed vocab is
- *  `SubscriptionProviderSlug` in `./subscription-provider`. */
+ *  `OAuthProviderSlug` in `./local-provider`. */
 export const AuthLoginStarted = S.Struct({
   event: S.Literal("auth.login.started"),
   flow_id: S.String,

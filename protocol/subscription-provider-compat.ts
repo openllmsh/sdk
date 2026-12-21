@@ -1,3 +1,4 @@
+import type { TOAuthProviderSlug } from "./local-provider";
 import {
   isDaemonVersionAtLeast,
   isDevDaemonVersion,
@@ -5,7 +6,6 @@ import {
 } from "./semver";
 import type { TSubscriptionDaemonFloor } from "./subscription-daemon-floors";
 import { SUBSCRIPTION_DAEMON_FLOORS } from "./subscription-daemon-floors";
-import type { TSubscriptionProviderSlug } from "./subscription-provider";
 import { isSubscriptionProviderSlug } from "./subscription-provider";
 
 /**
@@ -21,7 +21,7 @@ export const subscriptionDaemonFloorOf = (
   slug: string,
 ): TSubscriptionDaemonFloor | undefined => {
   if (!isSubscriptionProviderSlug(slug)) return undefined;
-  const keyed: TSubscriptionProviderSlug = slug;
+  const keyed: TOAuthProviderSlug = slug;
   return SUBSCRIPTION_DAEMON_FLOORS[keyed];
 };
 

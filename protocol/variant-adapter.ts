@@ -13,6 +13,7 @@
  */
 
 import type { TBridgeVariant } from "./execution-selection";
+import type { TOAuthProviderSlug } from "./local-provider";
 import type {
   TProviderToolRecord,
   TProviderToolRecordKind,
@@ -23,17 +24,15 @@ import type {
   TProviderToolDescriptor,
   TProviderToolProvider,
 } from "./provider-tools";
-import type { TSubscriptionProviderSlug } from "./subscription-provider";
 import type { TToolKind, TToolScope, TToolWire } from "./tool-kinds";
 
 export type TAdapterVariant = TBridgeVariant | "handrolled";
 
 /** `<provider>:<variant>` — how `PROVIDER_EXECUTION_REGISTRY` names an adapter. */
-export type TVariantAdapterId =
-  `${TSubscriptionProviderSlug}:${TAdapterVariant}`;
+export type TVariantAdapterId = `${TOAuthProviderSlug}:${TAdapterVariant}`;
 
 export const variantAdapterIdOf = (
-  provider: TSubscriptionProviderSlug,
+  provider: TOAuthProviderSlug,
   variant: TAdapterVariant,
 ): TVariantAdapterId => `${provider}:${variant}`;
 
@@ -97,7 +96,7 @@ export type TIsolateSwitch = TAdapterFact & {
 };
 
 export type TVariantAdapter = {
-  readonly provider: TSubscriptionProviderSlug;
+  readonly provider: TOAuthProviderSlug;
   readonly variant: TAdapterVariant;
   /** `<provider>:<variant>`, the name the registry uses. */
   readonly id: TVariantAdapterId;
@@ -210,7 +209,7 @@ export const isolationFragmentOf = (
  * is emitted. Their caller tools still ride the daemon's MCP, unaffected.
  */
 export const noKindsAdapter = (
-  provider: TSubscriptionProviderSlug,
+  provider: TOAuthProviderSlug,
   variant: TAdapterVariant,
   isolation: ReadonlyArray<TIsolateSwitch> = [],
 ): TVariantAdapter => ({

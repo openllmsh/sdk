@@ -15,7 +15,7 @@ import {
   DeviceAccessPinReport,
   DeviceSessionsReport,
 } from "./local-device-control";
-import { LocalKeyProviderSlug } from "./local-provider";
+import { LocalKeyProviderSlug, OAuthProviderSlug } from "./local-provider";
 import {
   MinReasoningEffort,
   ModelSettingDefinitions,
@@ -37,7 +37,6 @@ import {
 import { ProviderUsageSnapshot } from "./provider-usage";
 import { ReplaySessionId } from "./replay-session";
 import { RequestStatus } from "./stats";
-import { SubscriptionProviderSlug } from "./subscription-provider";
 import { TEAM_GRANT_B64_MAX } from "./team-grant";
 import { VendorCliInstall } from "./vendor-cli-install";
 
@@ -466,16 +465,13 @@ export type TLocalServerState = S.Schema.Type<typeof LocalServerState>;
 // is server-side, no `x-openllm-daemon` header. See
 // `docs/proposals/daemon-relay-websocket-push.md`.
 
-export type { TSubscriptionProviderSlug } from "./subscription-provider";
-export { SubscriptionProviderSlug } from "./subscription-provider";
-
 // ─── POST /api/daemon/session-lost (daemon → cloud) ──────────────────
 //
 // An authenticated daemon reports a confirmed subscription session loss. The
 // cloud derives the user and source key from the bearer token; neither belongs
 // in this body.
 export const DaemonSessionLost = S.Struct({
-  slug: SubscriptionProviderSlug,
+  slug: OAuthProviderSlug,
   account_hash: S.optional(S.String),
   /** Bounded, non-secret classifier of `conn.detail` — never the raw string. */
   diagnostic_code: S.optional(AuthSessionLostDiagnosticCode),
@@ -483,7 +479,7 @@ export const DaemonSessionLost = S.Struct({
 export type TDaemonSessionLost = S.Schema.Type<typeof DaemonSessionLost>;
 
 export const DaemonQuotaStatusReached = S.Struct({
-  slug: SubscriptionProviderSlug,
+  slug: OAuthProviderSlug,
   status: S.Literals(["allowed_warning", "rejected"]),
   account_hash: S.optional(S.String),
   plan: S.optional(S.String),
@@ -512,7 +508,7 @@ export type TSessionTitleField = S.Schema.Type<typeof SessionTitleField>;
 /**
  * CLIs the device PTY surface can host: OpenLLM session clients with local
  * history + resume wiring (Claude / Codex / Grok / OpenCode / Hermes), plus a
- * direct login shell. Keep `SubscriptionProviderSlug` for credentials/usage;
+ * direct login shell. Keep `OAuthProviderSlug` for credentials/usage;
  * session frames use this set, while the local-session list uses its narrower
  * canonical set. Kimi and Cursor stay subscription-only for now.
  */
@@ -652,29 +648,29 @@ export const AccountIndex = S.Number.check(
 export type TAccountIndex = S.Schema.Type<typeof AccountIndex>;
 
 const ProviderPayload = S.Struct({
-  slug: SubscriptionProviderSlug,
+  slug: OAuthProviderSlug,
   account_index: S.optional(AccountIndex),
 });
 /** Add an account slot; the daemon allocates the index and returns it. */
 const AddAccountPayload = S.Struct({
-  slug: SubscriptionProviderSlug,
+  slug: OAuthProviderSlug,
   label: S.optional(S.String.check(S.isMaxLength(64))),
 });
 /** Remove an account slot (n >= 1; account 0 is only logged out). */
 const RemoveAccountPayload = S.Struct({
-  slug: SubscriptionProviderSlug,
+  slug: OAuthProviderSlug,
   account_index: AccountIndex.check(S.isGreaterThanOrEqualTo(1)),
 });
 /** Pin an account first in routing, or clear the pin with `null`. */
 const PinAccountPayload = S.Struct({
-  slug: SubscriptionProviderSlug,
+  slug: OAuthProviderSlug,
   account_index: S.NullOr(AccountIndex),
 });
 /** Cancel an in-flight connect. `flow_id` is optional so old senders keep
  *  working; when present the daemon binds the signal to that owner and
  *  rejects mismatches. Extra field is additive — old decoders ignore it. */
 const CancelConnectPayload = S.Struct({
-  slug: SubscriptionProviderSlug,
+  slug: OAuthProviderSlug,
   account_index: S.optional(AccountIndex),
   flow_id: S.optional(S.String),
 });
@@ -685,7 +681,7 @@ const CancelConnectPayload = S.Struct({
  *  verifier); sealed so the cloud relays it blind. See
  *  `docs/proposals/headless-claude-login-paste-back.md`. */
 const SubmitLoginCodePayload = S.Struct({
-  slug: SubscriptionProviderSlug,
+  slug: OAuthProviderSlug,
   account_index: S.optional(AccountIndex),
   sealed: Base64Blob,
 });
@@ -743,7 +739,7 @@ const SetDeviceSessionsPayload = S.Struct({
  *  (`cachedUsage` `force`), never this wire flag. Absent/false is the
  *  auto/mount path (stored credential, TTL-respecting). */
 const RefreshPayload = S.Struct({
-  slug: S.optional(SubscriptionProviderSlug),
+  slug: S.optional(OAuthProviderSlug),
   account_index: S.optional(AccountIndex),
   manual: S.optional(S.Boolean),
 });

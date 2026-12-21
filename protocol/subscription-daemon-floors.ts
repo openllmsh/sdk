@@ -1,4 +1,4 @@
-import type { TSubscriptionProviderSlug } from "./subscription-provider";
+import type { TOAuthProviderSlug } from "./local-provider";
 
 /**
  * Provider-level minimum daemon versions for subscription control-plane UI.
@@ -24,7 +24,7 @@ export type TSubscriptionDaemonFloor =
   | { readonly state: "since"; readonly version: string };
 
 export type TSubscriptionDaemonFloors = Readonly<
-  Partial<Record<TSubscriptionProviderSlug, TSubscriptionDaemonFloor>>
+  Partial<Record<TOAuthProviderSlug, TSubscriptionDaemonFloor>>
 >;
 
 export const SUBSCRIPTION_DAEMON_FLOORS: TSubscriptionDaemonFloors = {
