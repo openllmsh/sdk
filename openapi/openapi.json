@@ -78486,6 +78486,25 @@
                               }
                             ]
                           },
+                          "last_status": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "success",
+                                  "error",
+                                  "timeout",
+                                  "rate_limited"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "first_timestamp": {
                             "type": "string"
                           },
