@@ -147,6 +147,16 @@ export const DoctorEventTimings = S.Struct({
   mem_available_mib: S.optional(FiniteCount),
   swap_total_mib: S.optional(FiniteCount),
   swap_free_mib: S.optional(FiniteCount),
+  /** Relay control socket drop: the WebSocket close code. Sent only when the
+   *  far side closed (`transport_trigger: close`); an error or heartbeat
+   *  reconnect closes synthetically, so the code would mean nothing. */
+  close_code: S.optional(FiniteCount),
+  /** Relay control socket drop: the close event's `wasClean`. */
+  was_clean: S.optional(S.Boolean),
+  /** Relay control socket drop: how long the dropped socket stayed open. */
+  socket_uptime_ms: S.optional(FiniteMs),
+  /** Relay control socket reconnects in the trailing 10 minutes. */
+  reconnects_last_10m: S.optional(FiniteCount),
 });
 export type TDoctorEventTimings = S.Schema.Type<typeof DoctorEventTimings>;
 
@@ -295,6 +305,31 @@ export const DoctorStoreClassifier = S.Literals([
 ]);
 export type TDoctorStoreClassifier = S.Schema.Type<
   typeof DoctorStoreClassifier
+>;
+
+/** What ended a relay control socket: a close from the far side, a socket
+ *  error, or the daemon's own reconnect after missed heartbeat pongs. */
+export const DoctorTransportTrigger = S.Literals([
+  "close",
+  "error",
+  "heartbeat_silent",
+]);
+export type TDoctorTransportTrigger = S.Schema.Type<
+  typeof DoctorTransportTrigger
+>;
+
+/** Closed classification of a relay socket error, computed locally from the
+ *  error text/code. Never the raw text. */
+export const DoctorTransportErrorClass = S.Literals([
+  "econnreset",
+  "etimedout",
+  "econnrefused",
+  "tls",
+  "dns",
+  "other",
+]);
+export type TDoctorTransportErrorClass = S.Schema.Type<
+  typeof DoctorTransportErrorClass
 >;
 
 /**
@@ -449,6 +484,8 @@ export const DOCTOR_OUTCOME_LEDGER_KEYS = [
   "os_build",
   "launcher_kind",
   "launcher_adapter",
+  "transport_trigger",
+  "transport_error_class",
 ] as const;
 
 export type TDoctorOutcomeLedger = {
@@ -478,6 +515,10 @@ export type TDoctorOutcomeLedger = {
   readonly launcher_kind?: TDoctorLauncherKind;
   /** Privacy-safe manager adapter id when kind is shim. */
   readonly launcher_adapter?: TDoctorLauncherAdapter;
+  /** Relay control socket drop: what ended the socket. */
+  readonly transport_trigger?: TDoctorTransportTrigger;
+  /** Relay control socket drop: closed classifier of the socket error. */
+  readonly transport_error_class?: TDoctorTransportErrorClass;
 };
 
 const decodeOptionalLiteral = <A>(
@@ -601,6 +642,18 @@ export const projectDoctorOutcomeLedger = (
   );
   if (launcher_adapter !== undefined)
     ledger.launcher_adapter = launcher_adapter;
+  const transport_trigger = decodeOptionalLiteral(
+    DoctorTransportTrigger,
+    raw.transport_trigger,
+  );
+  if (transport_trigger !== undefined)
+    ledger.transport_trigger = transport_trigger;
+  const transport_error_class = decodeOptionalLiteral(
+    DoctorTransportErrorClass,
+    raw.transport_error_class,
+  );
+  if (transport_error_class !== undefined)
+    ledger.transport_error_class = transport_error_class;
   return ledger;
 };
 
@@ -617,6 +670,10 @@ export const doctorEventHasOutcomeLedger = (
  */
 export const DOCTOR_FORWARD_COMPAT_TIMING_KEYS = [
   "launcher_under_manager_root",
+  "close_code",
+  "was_clean",
+  "socket_uptime_ms",
+  "reconnects_last_10m",
 ] as const;
 
 export const stripDoctorOutcomeLedger = (report: {
@@ -737,6 +794,8 @@ export const DoctorReportEvent = S.Struct({
   os_build: S.optional(DoctorOsBuild),
   launcher_kind: S.optional(DoctorLauncherKind),
   launcher_adapter: S.optional(DoctorLauncherAdapter),
+  transport_trigger: S.optional(DoctorTransportTrigger),
+  transport_error_class: S.optional(DoctorTransportErrorClass),
 });
 export type TDoctorReportEvent = S.Schema.Type<typeof DoctorReportEvent>;
 

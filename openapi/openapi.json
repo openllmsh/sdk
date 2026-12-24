@@ -25082,6 +25082,19 @@
                                       }
                                     ]
                                   },
+                                  "device_platform": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
                                   "daemon_status": {
                                     "anyOf": [
                                       {},
@@ -28238,6 +28251,19 @@
                               "anyOf": [
                                 {
                                   "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "device_platform": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
                                 },
                                 {
                                   "type": "null"
@@ -88612,6 +88638,52 @@
                                       "type": "null"
                                     }
                                   ]
+                                },
+                                "close_code": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 1000000
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "was_clean": {
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "socket_uptime_ms": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 86400000
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "reconnects_last_10m": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 1000000
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
                                 }
                               },
                               "additionalProperties": false
@@ -89037,6 +89109,39 @@
                                 "asdf",
                                 "volta",
                                 "proto"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "transport_trigger": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "close",
+                                "error",
+                                "heartbeat_silent"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "transport_error_class": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "econnreset",
+                                "etimedout",
+                                "econnrefused",
+                                "tls",
+                                "dns",
+                                "other"
                               ]
                             },
                             {
