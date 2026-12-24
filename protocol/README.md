@@ -77,8 +77,9 @@ fetch model lists, inspect credentials, or perform provider authentication.
 routing, the daemon walker, and the `/providers` Local tab:
 
 - `LocalProviderVariant` — `"oauth" | "local"`.
-- `OAuthProviderSlug` — closed set of subscription-CLI slugs; historical
-  `SubscriptionProviderSlug` remains a deprecated alias for one release.
+- `OAuthProviderSlug` — closed set of subscription-CLI slugs. The old
+  `SubscriptionProviderSlug` / `TSubscriptionProviderSlug` aliases are gone;
+  use `OAuthProviderSlug` / `TOAuthProviderSlug` (same value).
 - `LOCAL_SERVER_PRESETS` / `LocalServerPresetSlug` / `local_port_<n>` helpers
   (`isLocalServerSlug`, `localPortSlug`, …).
 - `LocalKeyProviderSlug` / `LOCAL_KEY_PROVIDER_PRESETS` — the `local_key`
