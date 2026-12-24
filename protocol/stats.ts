@@ -393,8 +393,12 @@ export const FailedRequestGroup = S.Struct({
   model: S.NullOr(S.String),
   endpoints: S.Array(S.String),
   count: S.Number,
-  /** Most recent non-null error message in the bucket (preview in the row). */
+  /** Most recent non-null error message in the bucket (shown when the row
+   *  is expanded). */
   last_error: S.NullOr(S.String),
+  /** Status of the failure `last_error` came from (#1061); the bucket's most
+   *  recent failure when none has an error message. */
+  last_status: S.optional(S.NullOr(RequestStatus)),
   first_timestamp: S.String,
   last_timestamp: S.String,
   /** Failures where no other device was signed in and online (#1146). */

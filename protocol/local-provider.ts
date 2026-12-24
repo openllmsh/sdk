@@ -284,5 +284,13 @@ export const localServerPresetByPort = (
 export const SUBSCRIPTION_REQUIRES_DAEMON_ERROR_CODE =
   "subscription_requires_daemon";
 
+/**
+ * Every hop of a daemon plan is a subscription this device is not signed in
+ * to, and no other device could serve it: user-actionable, so a
+ * non-retryable 403 rather than the walker's generic 502.
+ */
+export const SUBSCRIPTION_NOT_SIGNED_IN_ERROR_CODE =
+  "subscription_not_signed_in";
+
 /** Local-server hop with no online daemon that lists the model. */
 export const LOCAL_REQUIRES_DAEMON_ERROR_CODE = "local_requires_daemon";

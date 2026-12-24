@@ -379,6 +379,10 @@ export const AnthropicThinking = S.Union([
   // gateway 400 a supported configuration before dispatch, on both the
   // cloud handler and the daemon listener.
   S.Struct({ type: S.Literal("disabled") }),
+  // Claude Sonnet 5.5 refuses `disabled`; `between_tools` is its lowest
+  // setting (no up-front thinking), and what a client asking for thinking
+  // off sends to it.
+  S.Struct({ type: S.Literal("between_tools") }),
 ]);
 export type TAnthropicThinking = S.Schema.Type<typeof AnthropicThinking>;
 
