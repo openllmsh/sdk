@@ -328,8 +328,9 @@ export const DaemonRecordRequest = S.Struct({
    *  request. Lets the usage-calibration estimator attribute this row's
    *  cost to the right meter series when a provider has several accounts.
    *  Optional so daemons predating the field still record (the cloud
-   *  stores null → the estimator's conservative null pool). */
-  account_hash: S.optional(S.String),
+   *  stores null → the estimator's conservative null pool). Bounded: it is
+   *  part of an index key (`own_ai_claims`), and Postgres refuses a long one. */
+  account_hash: S.optional(S.String.check(S.isMaxLength(128))),
   /**
    * Which client sent the request the daemon walked (`deriveClientOrigin`
    * over the inbound headers), and a website's hostname. The cloud re-checks

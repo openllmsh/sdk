@@ -149,6 +149,12 @@ export const PROVIDER_POLICY: Readonly<Record<string, TProviderParamPolicy>> = {
   google: {
     unsupportedParams: ["top_k"],
   },
+  // Included models, on OpenLLM's own key: the output limit that keeps a
+  // request within its allowance applies to each choice, so `n` would multiply
+  // it. Dropped, and reported like any other dropped parameter.
+  openllm: {
+    unsupportedParams: ["n"],
+  },
   /**
    * `top_k` is NOT a Chat Completions parameter: it is absent from
    * `CreateChatCompletionRequest` in the pinned MIT spec
