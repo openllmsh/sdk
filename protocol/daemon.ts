@@ -302,18 +302,22 @@ const HoldNonce = S.String.check(S.isPattern(HOLD_NONCE_PATTERN));
 export const FleetOutcome = S.Literals(["no_peer", "peers_failed"]);
 export type TFleetOutcome = S.Schema.Type<typeof FleetOutcome>;
 
+/** A reported token count. Never negative: the ledger adds it to what the
+ *  account has used, so a negative one would give allowance back. */
+const TokenCount = S.Number.check(S.isInt(), S.isGreaterThanOrEqualTo(0));
+
 export const DaemonRecordRequest = S.Struct({
   model: S.String,
   provider: S.String,
   status: RequestStatus,
   /** Canonical prompt tokens — INCLUDES the two cache fields below. */
-  tokens_in: S.Number,
-  tokens_out: S.Number,
+  tokens_in: TokenCount,
+  tokens_out: TokenCount,
   // The cache split of `tokens_in`. Optional so a daemon built before this
   // field existed still records (its rows just price as all-fresh input, the
   // prior behaviour). Still no `cost_usd`: the cloud prices these tokens.
-  cached_tokens: S.optional(S.Number),
-  cache_creation_tokens: S.optional(S.Number),
+  cached_tokens: S.optional(TokenCount),
+  cache_creation_tokens: S.optional(TokenCount),
   latency_ms: S.Number,
   idempotency_key: S.optional(S.NullOr(S.String)),
   error: S.optional(S.NullOr(S.String)),
@@ -365,9 +369,7 @@ export const DaemonRecordRequest = S.Struct({
    * With `hold_nonce`: tokens reported by this request's earlier attempts
    * (retries, sibling accounts, fallbacks), added to this record's tokens.
    */
-  hold_prior_tokens: S.optional(
-    S.Number.check(S.isInt(), S.isGreaterThanOrEqualTo(0)),
-  ),
+  hold_prior_tokens: S.optional(TokenCount),
   /**
    * With `hold_nonce`: sends of this request with no usage evidence. The
    * cloud charges each one the hold's full reservation.

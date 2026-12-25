@@ -1,4 +1,5 @@
 import type { TCooldownReason, TErrorEnvelope } from "@openllmsh/sdk/protocol";
+import { isIncludedRefusal } from "@openllmsh/sdk/protocol";
 import {
   errorRulesFor,
   providerRuleMatches,
@@ -92,6 +93,10 @@ export const reasonFor = (
   // accepted request into a walk. 3xx falls through to the normal rules
   // (typically `upstream_rejection` → walk).
   if (i.status >= 200 && i.status < 300) return "accepted_unreadable";
+  // An included model refused THIS request (a key without an own AI, one too
+  // large for what is left): the same model may serve the next one, which can
+  // come from chat, so it walks without cooling.
+  if (isIncludedRefusal(i.envelope)) return "upstream_rejection";
   const message = i.envelope?.error?.message ?? "";
   if (CONTEXT_OVERFLOW_BODY.test(message)) return "context_overflow";
 
